@@ -37,7 +37,7 @@ The full privacy policy is available in [English](docs/src/lib/content/privacy-p
 | Tool | Version | Notes |
 | --- | --- | --- |
 | Rust | 1.90+ | stable toolchain, edition 2024 |
-| Node.js | 22+ | pnpm 12.15.0, activated through Corepack |
+| Node.js | 22+ | pnpm 12.23.0, activated through Corepack |
 | Platform deps | — | see [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) |
 
 A [dev container](.devcontainer/devcontainer.json) with everything preinstalled is included; see [CONTRIBUTING.md](CONTRIBUTING.md).
