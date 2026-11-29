@@ -53,15 +53,32 @@ download_verified() {
   local filename="$2"
   local expected_sha256="$3"
   local archive_path="$download_dir/$filename"
+  local actual_sha256
+  local candidate_url
+  local urls=("$url")
+  if [[ -n "${4:-}" ]]; then
+    urls+=("$4")
+  fi
 
   if [[ ! -f "$archive_path" ]] || [[ "$(file_sha256 "$archive_path")" != "$expected_sha256" ]]; then
     rm -f "$archive_path" "$archive_path.part"
-    curl --fail --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 10 "$url" -o "$archive_path.part"
-    if [[ "$(file_sha256 "$archive_path.part")" != "$expected_sha256" ]]; then
-      printf 'SHA-256 mismatch for %s.\n' "$filename" >&2
-      exit 1
-    fi
-    mv "$archive_path.part" "$archive_path"
+    for candidate_url in "${urls[@]}"; do
+      rm -f "$archive_path.part"
+      if ! curl --fail --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 10 "$candidate_url" -o "$archive_path.part"; then
+        printf 'Download failed for %s from %s.\n' "$filename" "$candidate_url" >&2
+        continue
+      fi
+      actual_sha256="$(file_sha256 "$archive_path.part")"
+      if [[ "$actual_sha256" == "$expected_sha256" ]]; then
+        mv "$archive_path.part" "$archive_path"
+        printf '%s\n' "$archive_path"
+        return 0
+      fi
+      printf 'SHA-256 mismatch for %s from %s: expected %s, got %s.\n' \
+        "$filename" "$candidate_url" "$expected_sha256" "$actual_sha256" >&2
+    done
+    rm -f "$archive_path.part"
+    return 1
   fi
   printf '%s\n' "$archive_path"
 }
@@ -88,7 +105,7 @@ lept_sha256="c01376bce0379d4ea4bc2ec5d5cbddaa49e2f06f88242619ab8c059e21adf233"
 tesseract_archive="tesseract-5.5.0.tar.gz"
 tesseract_sha256="f2fb34ca035b6d087a42875a35a7a5c4155fa9979c6132365b1e5a28ebc3fc11"
 
-zlib_archive_path="$(download_verified 'https://zlib.net/fossils/zlib-1.3.1.tar.gz' "$zlib_archive" "$zlib_sha256")"
+zlib_archive_path="$(download_verified 'https://zlib.net/fossils/zlib-1.3.1.tar.gz' "$zlib_archive" "$zlib_sha256" 'https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz')"
 png_archive_path="$(download_verified 'https://github.com/glennrp/libpng/archive/refs/tags/v1.6.50.tar.gz' "$png_archive" "$png_sha256")"
 lept_archive_path="$(download_verified 'https://github.com/DanBloomberg/leptonica/archive/refs/tags/1.85.0.tar.gz' "$lept_archive" "$lept_sha256")"
 tesseract_archive_path="$(download_verified 'https://github.com/tesseract-ocr/tesseract/archive/refs/tags/5.5.0.tar.gz' "$tesseract_archive" "$tesseract_sha256")"

@@ -7866,6 +7866,100 @@ describe("frontend test harness", () => {
 });
 
 if (process.platform !== "win32") {
+  describe("Native OCR dependency downloads", () => {
+    it.each([true, false])(
+      "uses the verified zlib mirror only when its checksum matches: %s",
+      async (validMirror) => {
+        const directory = await mkdtemp(path.join(tmpdir(), "epikrise-ocr-zlib-"));
+        const binDir = path.join(directory, "bin");
+        const cacheDir = path.join(directory, "cache");
+        const curlLog = path.join(directory, "curl.log");
+        try {
+          await mkdir(binDir);
+          await writeExecutable(
+            path.join(binDir, "rustc"),
+            "#!/usr/bin/env bash\nprintf 'host: x86_64-unknown-linux-gnu\\n'\n",
+          );
+          for (const tool of ["cmake", "ninja", "tar"]) {
+            await writeExecutable(
+              path.join(binDir, tool),
+              "#!/usr/bin/env bash\nexit 0\n",
+            );
+          }
+          await writeExecutable(
+            path.join(binDir, "curl"),
+            [
+              "#!/usr/bin/env bash",
+              "while [[ $# -gt 0 ]]; do",
+              '  case "$1" in https://*) url="$1"; shift ;; -o) output="$2"; shift 2 ;; *) shift ;; esac',
+              "done",
+              'printf "%s\\n" "$url" >> "$CURL_LOG"',
+              'case "$url" in',
+              '  https://zlib.net/*) printf "invalid" > "$output" ;;',
+              '  https://github.com/madler/zlib/*) printf "%s" "$MIRROR_CONTENT" > "$output" ;;',
+              "  *) exit 22 ;;",
+              "esac",
+              "",
+            ].join("\n"),
+          );
+          await writeExecutable(
+            path.join(binDir, "sha256sum"),
+            [
+              "#!/usr/bin/env bash",
+              'if [[ "$(cat "$1")" == "valid" ]]; then',
+              '  printf "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23  %s\\n" "$1"',
+              "else",
+              '  printf "invalid  %s\\n" "$1"',
+              "fi",
+              "",
+            ].join("\n"),
+          );
+
+          const result = await execFile(
+            "bash",
+            [
+              path.join(repoRoot, "scripts/build-native-ocr.sh"),
+              "x86_64-unknown-linux-gnu",
+            ],
+            {
+              env: {
+                ...process.env,
+                PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+                EPIKRISE_NATIVE_OCR_CACHE: cacheDir,
+                CURL_LOG: curlLog,
+                MIRROR_CONTENT: validMirror ? "valid" : "invalid",
+              },
+            },
+          ).then(
+            () => {
+              throw new Error("Expected the mocked download to fail");
+            },
+            (error: { stderr: string }) => error,
+          );
+          expect(result.stderr).toContain("SHA-256 mismatch for zlib-1.3.1.tar.gz");
+          const urls = await readFile(curlLog, "utf8");
+          expect(urls).toContain("https://zlib.net/fossils/zlib-1.3.1.tar.gz");
+          expect(urls).toContain(
+            "https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz",
+          );
+          const archive = path.join(cacheDir, "downloads", "zlib-1.3.1.tar.gz");
+          if (validMirror) {
+            expect(await readFile(archive, "utf8")).toBe("valid");
+            expect(result.stderr).toContain(
+              "Download failed for libpng-v1.6.50.tar.gz",
+            );
+          } else {
+            await expect(lstat(archive)).rejects.toThrow();
+            expect(urls).not.toContain("glennrp/libpng");
+          }
+          await expect(lstat(`${archive}.part`)).rejects.toThrow();
+        } finally {
+          await rm(directory, { recursive: true, force: true });
+        }
+      },
+    );
+  });
+
   describe("Windows OCR preparation", () => {
     const prepareScript = path.join(repoRoot, "scripts/prepare-ocr.sh");
 
