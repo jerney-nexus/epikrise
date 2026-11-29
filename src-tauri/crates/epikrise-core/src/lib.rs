@@ -419,7 +419,7 @@ impl ClinicalTemplate {
             .get_template("system_prompt")
             .map_err(|_| TemplateError::InvalidSystemPrompt)?;
         template
-            .render(minijinja::Value::from_serialize(&resolved_values))
+            .render(minijinja::value::Serde(&resolved_values))
             .map_err(|_| TemplateError::RenderingFailed)
     }
 
