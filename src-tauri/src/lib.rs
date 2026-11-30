@@ -45,6 +45,10 @@ const MAX_PDF_VISION_PAGES: usize = 12;
 const MAX_PDF_VISION_BYTES: usize = 20 * 1024 * 1024;
 const TEMPLATE_LIBRARY_SCHEMA_VERSION: u32 = 1;
 
+fn hash_output(output: &str) -> String {
+    hex::encode(Sha256::digest(output.as_bytes()))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum NativeMenuAction {
@@ -851,7 +855,7 @@ fn set_case_review(
     };
 
     if reviewed {
-        let output_hash = format!("{:x}", Sha256::digest(output.as_bytes()));
+        let output_hash = hash_output(output);
         if !session.acknowledge_review(output_hash) {
             return Err(LlmError::InvalidRequest);
         }
@@ -880,7 +884,7 @@ fn copy_case_output(
     let Some(output) = session.current_output.as_deref() else {
         return Err(LlmError::InvalidRequest);
     };
-    let output_hash = format!("{:x}", Sha256::digest(output.as_bytes()));
+    let output_hash = hash_output(output);
     if !session.can_copy(&output_hash) {
         return Err(LlmError::InvalidRequest);
     }
@@ -1824,7 +1828,7 @@ mod tests {
     use super::{
         GenerationRegistry, GenerationTask, MAX_PDF_VISION_PAGES, OcrLanguage, OcrTempSession,
         TEMPLATE_LIBRARY_SCHEMA_VERSION, TemplateLibraryFile, TesseractError,
-        classify_tesseract_stderr, commit_case_generation, ensure_private_directory,
+        classify_tesseract_stderr, commit_case_generation, ensure_private_directory, hash_output,
         load_template_library_from_paths, map_image_tesseract_error, map_pdf_tesseract_error,
         ocr_pdf_pages_with, parse_legacy_template_store, parse_template_library,
         prepare_case_generation, remove_abandoned_ocr_sessions, render_pdf_pages_for_vision,
@@ -1847,6 +1851,14 @@ mod tests {
         process::Command,
         sync::Mutex,
     };
+
+    #[test]
+    fn output_hash_is_lowercase_sha256_hex() {
+        assert_eq!(
+            hash_output("hello"),
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        );
+    }
 
     #[test]
     fn image_tesseract_errors_are_classified_without_exposing_output() {

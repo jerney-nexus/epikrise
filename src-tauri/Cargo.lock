@@ -1313,6 +1313,7 @@ dependencies = [
  "epikrise-ingest",
  "epikrise-llm",
  "fs4",
+ "hex",
  "image",
  "infer",
  "pdfium-render",
