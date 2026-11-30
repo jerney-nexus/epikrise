@@ -1384,7 +1384,7 @@ name = "epikrise-llm"
 version = "2026.11.11"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "epikrise-core",
  "futures-util",
  "genai",
