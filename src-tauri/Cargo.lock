@@ -4347,9 +4347,9 @@ dependencies = [
 
 [[package]]
 name = "rtf-parser-tt"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f6c029ea37d136edc7f10652f89252a5bc5c6d0ca1db5fea2c1e2bb5688ac059"
+checksum = "6b81a0faf3c095c0169277c0d5db71614a6bac38b18aea73ae633a7866499268"
 dependencies = [
  "encoding_rs",
  "serde",

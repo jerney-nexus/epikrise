@@ -62,7 +62,7 @@ keyring = { version = "3.6.3", default-features = false, features = [
 keyring-search = "1"
 minijinja = { version = "3", features = ["fuel", "serde"] }
 quick-xml = "0.42"
-rtf-parser-tt = "0.6"
+rtf-parser-tt = "0.7"
 pdf-extract = "0.12"
 pdfium-render = { version = "0.9", default-features = false, features = [
     "pdfium_latest",
