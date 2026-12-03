@@ -12,8 +12,10 @@ if (!sourceDirectory) {
 const cmakeFile = path.join(sourceDirectory, "CMakeLists.txt");
 const originalCondition =
   'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64.*|AARCH64.*")';
-const patchedCondition =
+const previousPatchedCondition =
   'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*")';
+const patchedCondition =
+  'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*" AND (NOT MSVC OR CLANG))';
 
 let contents;
 try {
@@ -29,11 +31,14 @@ const conditionFor = (line) => line.replace(/\r$/, "");
 const originalCount = lines.filter(
   (line) => conditionFor(line) === originalCondition,
 ).length;
+const previousPatchedCount = lines.filter(
+  (line) => conditionFor(line) === previousPatchedCondition,
+).length;
 const patchedCount = lines.filter(
   (line) => conditionFor(line) === patchedCondition,
 ).length;
 
-if (originalCount === 1 && patchedCount === 0) {
+if (originalCount === 1 && previousPatchedCount === 0 && patchedCount === 0) {
   const patchedContents = lines
     .map((line) => {
       if (conditionFor(line) !== originalCondition) return line;
@@ -41,6 +46,6 @@ if (originalCount === 1 && patchedCount === 0) {
     })
     .join("\n");
   await writeFile(cmakeFile, patchedContents, "utf8");
-} else if (originalCount !== 0 || patchedCount !== 1) {
+} else if (originalCount !== 0 || previousPatchedCount !== 0 || patchedCount !== 1) {
   throw new Error(`Unexpected Tesseract ARM processor condition in ${cmakeFile}.`);
 }

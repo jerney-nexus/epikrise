@@ -3388,7 +3388,7 @@ describe("Linux Windows OCR cross-build toolchain", () => {
       const originalCondition =
         'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64.*|AARCH64.*")';
       const patchedCondition =
-        'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*")';
+        'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*" AND (NOT MSVC OR CLANG))';
 
       try {
         await mkdir(tesseractSource, { recursive: true });
@@ -3428,6 +3428,10 @@ describe("Linux Windows OCR cross-build toolchain", () => {
       'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*")',
       'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*")',
     ].join("\n"),
+    [
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*" AND (NOT MSVC OR CLANG))',
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*" AND (NOT MSVC OR CLANG))',
+    ].join("\n"),
   ])("rejects unexpected Tesseract ARM processor declarations", async (declaration) => {
     const directory = await mkdtemp(
       path.join(tmpdir(), "epikrise-tesseract-processor-"),
@@ -3453,47 +3457,56 @@ describe("Linux Windows OCR cross-build toolchain", () => {
   });
 
   it.each([
-    ["ARM64", true],
-    ["arm64", true],
-    ["aarch64", true],
-    ["AMD64", false],
-  ])("selects NEON for processor %s", async (processor, hasNeon) => {
-    const directory = await mkdtemp(path.join(tmpdir(), "epikrise-tesseract-neon-"));
-    const sourceDirectory = path.join(directory, "source");
-    const buildDirectory = path.join(directory, "build");
-    const processorPattern = "ARM64|arm64|aarch64.*|AARCH64.*";
+    ["ARM64", "TRUE", "FALSE", false],
+    ["ARM64", "TRUE", "TRUE", true],
+    ["ARM64", "FALSE", "FALSE", true],
+    ["arm64", "TRUE", "FALSE", false],
+    ["aarch64", "FALSE", "FALSE", true],
+    ["AMD64", "FALSE", "FALSE", false],
+  ])(
+    "selects NEON for processor %s with MSVC=%s and CLANG=%s",
+    async (processor, msvc, clang, hasNeon) => {
+      const directory = await mkdtemp(path.join(tmpdir(), "epikrise-tesseract-neon-"));
+      const sourceDirectory = path.join(directory, "source");
+      const buildDirectory = path.join(directory, "build");
+      const processorPattern = "ARM64|arm64|aarch64.*|AARCH64.*";
 
-    try {
-      await mkdir(sourceDirectory, { recursive: true });
-      await writeFile(
-        path.join(sourceDirectory, "CMakeLists.txt"),
-        [
-          "cmake_minimum_required(VERSION 3.10)",
-          "project(TesseractProcessorFixture NONE)",
-          'set(CMAKE_SYSTEM_PROCESSOR "${TEST_PROCESSOR}")',
-          "set(HAVE_NEON FALSE)",
-          `if(CMAKE_SYSTEM_PROCESSOR MATCHES "${processorPattern}")`,
-          "  set(HAVE_NEON TRUE)",
-          "endif()",
-          'file(WRITE "${CMAKE_BINARY_DIR}/neon.txt" "${HAVE_NEON}")',
-          "",
-        ].join("\n"),
-        "utf8",
-      );
-      await execFile("cmake", [
-        "-S",
-        sourceDirectory,
-        "-B",
-        buildDirectory,
-        `-DTEST_PROCESSOR=${processor}`,
-      ]);
-      await expect(
-        readFile(path.join(buildDirectory, "neon.txt"), "utf8"),
-      ).resolves.toBe(hasNeon ? "TRUE" : "FALSE");
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-  });
+      try {
+        await mkdir(sourceDirectory, { recursive: true });
+        await writeFile(
+          path.join(sourceDirectory, "CMakeLists.txt"),
+          [
+            "cmake_minimum_required(VERSION 3.10)",
+            "project(TesseractProcessorFixture NONE)",
+            'set(CMAKE_SYSTEM_PROCESSOR "${TEST_PROCESSOR}")',
+            'set(MSVC "${TEST_MSVC}")',
+            'set(CLANG "${TEST_CLANG}")',
+            "set(HAVE_NEON FALSE)",
+            `if(CMAKE_SYSTEM_PROCESSOR MATCHES "${processorPattern}" AND (NOT MSVC OR CLANG))`,
+            "  set(HAVE_NEON TRUE)",
+            "endif()",
+            'file(WRITE "${CMAKE_BINARY_DIR}/neon.txt" "${HAVE_NEON}")',
+            "",
+          ].join("\n"),
+          "utf8",
+        );
+        await execFile("cmake", [
+          "-S",
+          sourceDirectory,
+          "-B",
+          buildDirectory,
+          `-DTEST_PROCESSOR=${processor}`,
+          `-DTEST_MSVC=${msvc}`,
+          `-DTEST_CLANG=${clang}`,
+        ]);
+        await expect(
+          readFile(path.join(buildDirectory, "neon.txt"), "utf8"),
+        ).resolves.toBe(hasNeon ? "TRUE" : "FALSE");
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("does not enter the cross-builder from CI or without manual NSIS context", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "epikrise-windows-ocr-guard-"));
