@@ -3369,9 +3369,13 @@ describe("Linux Windows OCR cross-build toolchain", () => {
     }
   });
 
-  it.each(["\n", "\r\n"])(
-    "patches Tesseract's ARM processor selection idempotently with %s line endings",
-    async (lineEnding) => {
+  it.each([
+    ["\n", false],
+    ["\r\n", false],
+    ["\n", true],
+  ])(
+    "patches Tesseract's ARM processor selection idempotently with %s line endings, previous patch=%s",
+    async (lineEnding, previousPatch) => {
       const directory = await mkdtemp(
         path.join(tmpdir(), "epikrise-tesseract-processor-"),
       );
@@ -3385,16 +3389,28 @@ describe("Linux Windows OCR cross-build toolchain", () => {
         path.join(repoRoot, "scripts/build-native-windows-ocr.sh"),
         "utf8",
       );
-      const originalCondition =
-        'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64.*|AARCH64.*")';
+      const originalCondition = previousPatch
+        ? 'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*")'
+        : 'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64.*|AARCH64.*")';
       const patchedCondition =
         'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*" AND (NOT MSVC OR CLANG))';
+      const originalArmCondition = 'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm.*")';
+      const patchedArmCondition =
+        'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm.*" AND (NOT MSVC OR CLANG))';
+      const simdFile = path.join(tesseractSource, "src/arch/simddetect.cpp");
+      const originalSimdGuard =
+        "#if defined(FAST_FLOAT) && defined(__ARM_ARCH_ISA_A64)";
+      const patchedSimdGuard =
+        "#if defined(FAST_FLOAT) && defined(HAVE_NEON) && defined(__ARM_ARCH_ISA_A64)";
 
       try {
-        await mkdir(tesseractSource, { recursive: true });
-        const original = `if(FALSE)${lineEnding}${originalCondition}${lineEnding}endif()${lineEnding}`;
-        const patched = original.replace(originalCondition, patchedCondition);
+        await mkdir(path.dirname(simdFile), { recursive: true });
+        const original = `if(FALSE)${lineEnding}${originalCondition}${lineEnding}${originalArmCondition}${lineEnding}endif()${lineEnding}`;
+        const patched = original
+          .replace(originalCondition, patchedCondition)
+          .replace(originalArmCondition, patchedArmCondition);
         await writeFile(cmakeFile, original, "utf8");
+        await writeFile(simdFile, `${originalSimdGuard}\n${originalSimdGuard}\n`);
         const patchInvocation = buildScript.indexOf(
           'node "$repo_root/scripts/patch-windows-ocr-processor.mjs" "$tesseract_source"',
         );
@@ -3406,6 +3422,9 @@ describe("Linux Windows OCR cross-build toolchain", () => {
 
         await execFile(process.execPath, [patchScript, tesseractSource]);
         await expect(readFile(cmakeFile, "utf8")).resolves.toBe(patched);
+        await expect(readFile(simdFile, "utf8")).resolves.toBe(
+          `${patchedSimdGuard}\n${patchedSimdGuard}\n`,
+        );
         await execFile(process.execPath, [patchScript, tesseractSource]);
         await expect(readFile(cmakeFile, "utf8")).resolves.toBe(patched);
       } finally {
@@ -3483,6 +3502,8 @@ describe("Linux Windows OCR cross-build toolchain", () => {
             'set(CLANG "${TEST_CLANG}")',
             "set(HAVE_NEON FALSE)",
             `if(CMAKE_SYSTEM_PROCESSOR MATCHES "${processorPattern}" AND (NOT MSVC OR CLANG))`,
+            "  set(HAVE_NEON TRUE)",
+            'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm.*" AND (NOT MSVC OR CLANG))',
             "  set(HAVE_NEON TRUE)",
             "endif()",
             'file(WRITE "${CMAKE_BINARY_DIR}/neon.txt" "${HAVE_NEON}")',
