@@ -8,6 +8,14 @@ Epikrise does not anonymize input. Remove identifying details before use. It is 
 
 Installers and release notes are published on [GitHub Releases](https://github.com/jerney-nexus/epikrise/releases).
 
+## System requirements
+
+- **macOS:** macOS 11 (Big Sur) or newer on Apple Silicon or Intel. Intel runtime support is not yet verified.
+- **Linux:** An amd64 (x86-64) or arm64 desktop distribution with GTK and WebKitGTK support. Debian/Ubuntu and Fedora/RHEL-compatible packages are available for amd64 and arm64.
+- **Windows:** Windows 10 or newer on x64 or ARM64. The NSIS installer includes the offline WebView2 runtime.
+
+See the [installer guide](https://github.com/jerney-nexus/epikrise/wiki/Installers) for package types and platform-specific build details.
+
 ## Privacy
 
 - No hosted backend, telemetry or account. Input is processed on your device, except for requests sent to the model endpoint you configure.
