@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### 🐛 Bug Fixes
 
+- The filesystem syscall dependency uses rustix 1.1.6, fixing the zero-length xattr initialization advisory.
 - The spreadsheet importer uses calamine 0.39, which includes fixes for denial-of-service issues in legacy spreadsheet parsers.
 - OCR builds use Tesseract 5.5.5 to avoid upstream ownership-copy compiler warnings and select NEON sources on native Windows ARM64 (#391).
 - The Linux desktop runtime uses the coordinated Tauri 2.13 GTK-rs stack, resolving the RustSec advisory for vulnerable `glib` versions.
