@@ -199,6 +199,8 @@ png_source="$(extract_source "$png_archive_path" "libpng-1.6.50")"
 lept_source="$(extract_source "$lept_archive_path" "leptonica-1.87.0")"
 tesseract_source="$(extract_source "$tesseract_archive_path" "tesseract-5.5.5")"
 
+node "$repo_root/scripts/patch-windows-ocr-processor.mjs" "$tesseract_source"
+
 cmake_args=(
   -G Ninja
   -DCMAKE_BUILD_TYPE=Release

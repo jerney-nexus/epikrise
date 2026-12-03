@@ -3369,6 +3369,132 @@ describe("Linux Windows OCR cross-build toolchain", () => {
     }
   });
 
+  it.each(["\n", "\r\n"])(
+    "patches Tesseract's ARM processor selection idempotently with %s line endings",
+    async (lineEnding) => {
+      const directory = await mkdtemp(
+        path.join(tmpdir(), "epikrise-tesseract-processor-"),
+      );
+      const tesseractSource = path.join(directory, "tesseract");
+      const cmakeFile = path.join(tesseractSource, "CMakeLists.txt");
+      const patchScript = path.join(
+        repoRoot,
+        "scripts/patch-windows-ocr-processor.mjs",
+      );
+      const buildScript = await readFile(
+        path.join(repoRoot, "scripts/build-native-windows-ocr.sh"),
+        "utf8",
+      );
+      const originalCondition =
+        'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64.*|AARCH64.*")';
+      const patchedCondition =
+        'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*")';
+
+      try {
+        await mkdir(tesseractSource, { recursive: true });
+        const original = `if(FALSE)${lineEnding}${originalCondition}${lineEnding}endif()${lineEnding}`;
+        const patched = original.replace(originalCondition, patchedCondition);
+        await writeFile(cmakeFile, original, "utf8");
+        const patchInvocation = buildScript.indexOf(
+          'node "$repo_root/scripts/patch-windows-ocr-processor.mjs" "$tesseract_source"',
+        );
+        const tesseractConfiguration = buildScript.indexOf(
+          'build_and_install tesseract "$tesseract_source"',
+        );
+        expect(patchInvocation).toBeGreaterThanOrEqual(0);
+        expect(patchInvocation).toBeLessThan(tesseractConfiguration);
+
+        await execFile(process.execPath, [patchScript, tesseractSource]);
+        await expect(readFile(cmakeFile, "utf8")).resolves.toBe(patched);
+        await execFile(process.execPath, [patchScript, tesseractSource]);
+        await expect(readFile(cmakeFile, "utf8")).resolves.toBe(patched);
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it.each([
+    'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM|UNKNOWN")',
+    [
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64.*|AARCH64.*")',
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64.*|AARCH64.*")',
+    ].join("\n"),
+    [
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64.*|AARCH64.*")',
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*")',
+    ].join("\n"),
+    [
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*")',
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*")',
+    ].join("\n"),
+  ])("rejects unexpected Tesseract ARM processor declarations", async (declaration) => {
+    const directory = await mkdtemp(
+      path.join(tmpdir(), "epikrise-tesseract-processor-"),
+    );
+    const tesseractSource = path.join(directory, "tesseract");
+    const patchScript = path.join(repoRoot, "scripts/patch-windows-ocr-processor.mjs");
+
+    try {
+      await mkdir(tesseractSource, { recursive: true });
+      await writeFile(
+        path.join(tesseractSource, "CMakeLists.txt"),
+        `${declaration}\n`,
+        "utf8",
+      );
+      await expect(
+        execFile(process.execPath, [patchScript, tesseractSource]),
+      ).rejects.toMatchObject({
+        stderr: expect.stringContaining("Unexpected Tesseract ARM processor condition"),
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ["ARM64", true],
+    ["arm64", true],
+    ["aarch64", true],
+    ["AMD64", false],
+  ])("selects NEON for processor %s", async (processor, hasNeon) => {
+    const directory = await mkdtemp(path.join(tmpdir(), "epikrise-tesseract-neon-"));
+    const sourceDirectory = path.join(directory, "source");
+    const buildDirectory = path.join(directory, "build");
+    const processorPattern = "ARM64|arm64|aarch64.*|AARCH64.*";
+
+    try {
+      await mkdir(sourceDirectory, { recursive: true });
+      await writeFile(
+        path.join(sourceDirectory, "CMakeLists.txt"),
+        [
+          "cmake_minimum_required(VERSION 3.10)",
+          "project(TesseractProcessorFixture NONE)",
+          'set(CMAKE_SYSTEM_PROCESSOR "${TEST_PROCESSOR}")',
+          "set(HAVE_NEON FALSE)",
+          `if(CMAKE_SYSTEM_PROCESSOR MATCHES "${processorPattern}")`,
+          "  set(HAVE_NEON TRUE)",
+          "endif()",
+          'file(WRITE "${CMAKE_BINARY_DIR}/neon.txt" "${HAVE_NEON}")',
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await execFile("cmake", [
+        "-S",
+        sourceDirectory,
+        "-B",
+        buildDirectory,
+        `-DTEST_PROCESSOR=${processor}`,
+      ]);
+      await expect(
+        readFile(path.join(buildDirectory, "neon.txt"), "utf8"),
+      ).resolves.toBe(hasNeon ? "TRUE" : "FALSE");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("does not enter the cross-builder from CI or without manual NSIS context", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "epikrise-windows-ocr-guard-"));
     const scriptsDir = path.join(directory, "scripts");

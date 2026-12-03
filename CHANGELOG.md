@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### 🐛 Bug Fixes
 
 - The spreadsheet importer uses calamine 0.39, which includes fixes for denial-of-service issues in legacy spreadsheet parsers.
-- OCR builds use Tesseract 5.5.5 to avoid upstream ownership-copy compiler warnings.
+- OCR builds use Tesseract 5.5.5 to avoid upstream ownership-copy compiler warnings and select NEON sources on native Windows ARM64 (#391).
 - OCR builds use Leptonica 1.87.0, whose CMake minimum is 3.10, avoiding the deprecated compatibility warning during configuration (#391).
 - OCR builds isolate CMake build caches by dependency source version, allowing upgrades with existing caches without a source-directory mismatch (#391).
 - Linux Debian and RPM packages now classify the application launcher under Office and Science, with Medical Software and Artificial Intelligence categories, helping category-based menus organize Epikrise (#395).
