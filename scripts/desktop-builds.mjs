@@ -123,9 +123,13 @@ export function selectMatchingRun(runs, requestId, commit) {
 export function assertSuccessfulJobs(jobs) {
   const conclusions = new Map(jobs.map((job) => [job.name, job.conclusion]));
   for (const target of desktopTargets) {
+    const jobName = `Build ${target}`;
+    const groupedJobName = `Build desktop diagnostic packages / ${jobName}`;
     assert(
-      conclusions.get(`Build ${target}`) === "success",
-      `Required build job did not succeed: Build ${target}.`,
+      (conclusions.has(groupedJobName)
+        ? conclusions.get(groupedJobName)
+        : conclusions.get(jobName)) === "success",
+      `Required build job did not succeed: ${jobName}.`,
     );
   }
 }

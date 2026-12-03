@@ -3724,6 +3724,23 @@ describe("six-target desktop build tooling", () => {
         { name: "Bundle Store packages", conclusion: "success" },
       ]),
     ).not.toThrow();
+    const groupedJobs = jobs.map((job) => ({
+      ...job,
+      name: `Build desktop diagnostic packages / ${job.name}`,
+    }));
+    expect(() => assertSuccessfulJobs(groupedJobs)).not.toThrow();
+    expect(() => assertSuccessfulJobs(groupedJobs.slice(1))).toThrow("did not succeed");
+    expect(() =>
+      assertSuccessfulJobs(
+        groupedJobs.map((job) => ({ ...job, conclusion: "failure" })),
+      ),
+    ).toThrow("did not succeed");
+    expect(() =>
+      assertSuccessfulJobs([...jobs, { ...groupedJobs[0], conclusion: "failure" }]),
+    ).toThrow("did not succeed");
+    expect(() =>
+      assertSuccessfulJobs([...jobs, { ...groupedJobs[0], conclusion: null }]),
+    ).toThrow("did not succeed");
     expect(() => assertSuccessfulJobs(jobs.slice(1))).toThrow("did not succeed");
     expect(() =>
       assertSuccessfulJobs(jobs.map((job) => ({ ...job, conclusion: "failure" }))),
@@ -4176,12 +4193,26 @@ describe("six-target desktop build tooling", () => {
   });
 
   it("keeps the workflow manual, read-only, and fixed to the six planned runners", async () => {
-    const workflow = await readFile(
+    const dispatchWorkflow = await readFile(
       path.join(repoRoot, ".github/workflows/desktop-builds.yml"),
       "utf8",
     );
-    expect(workflow).toContain("workflow_dispatch:");
-    expect(workflow).not.toMatch(/^\s+(push|pull_request):/m);
+    const buildWorkflow = await readFile(
+      path.join(repoRoot, ".github/workflows/desktop-diagnostic-build.yml"),
+      "utf8",
+    );
+    const workflow = `${dispatchWorkflow}\n${buildWorkflow}`;
+    expect(dispatchWorkflow).toContain("workflow_dispatch:");
+    expect(dispatchWorkflow).not.toMatch(/^\s+(push|pull_request):/m);
+    expect(dispatchWorkflow).toMatch(
+      /\n {2}build:\s+name: Build desktop diagnostic packages\s+uses: \.\/\.github\/workflows\/desktop-diagnostic-build\.yml\s+permissions:\s+contents: read\s+with:\s+request_id: \$\{\{ inputs\.request_id \}\}\s+expected_sha: \$\{\{ inputs\.expected_sha \}\}\s+windows_arm64_symbols: \$\{\{ inputs\.windows_arm64_symbols \}\}/,
+    );
+    expect(dispatchWorkflow).toMatch(
+      /\n {2}store-msix:[\s\S]*?commit: \$\{\{ inputs\.expected_sha \}\}\s+request_id: \$\{\{ inputs\.request_id \}\}\s+previous_store_version: \$\{\{ inputs\.previous_store_version \|\| '' \}\}/,
+    );
+    expect(buildWorkflow).toMatch(
+      /workflow_call:\s+inputs:\s+request_id:\s+description: [^\n]+\s+required: true\s+type: string\s+expected_sha:\s+description: [^\n]+\s+required: true\s+type: string\s+windows_arm64_symbols:\s+description: [^\n]+\s+required: false\s+default: false\s+type: boolean/,
+    );
     expect(workflow).toContain("contents: read");
     expect(workflow).toContain("ref: ${{ inputs.expected_sha }}");
     expect(workflow).toContain("EPIKRISE_RUNNER_ARCH: ${{ runner.arch }}");
@@ -4591,10 +4622,15 @@ describe("signed release artifacts", () => {
       "utf8",
     );
     const releaseWorkflow = `${updaterBuildWorkflow}\n${signedReleaseWorkflow}`;
-    const diagnosticWorkflow = await readFile(
+    const diagnosticDispatchWorkflow = await readFile(
       path.join(repoRoot, ".github/workflows/desktop-builds.yml"),
       "utf8",
     );
+    const diagnosticBuildWorkflow = await readFile(
+      path.join(repoRoot, ".github/workflows/desktop-diagnostic-build.yml"),
+      "utf8",
+    );
+    const diagnosticWorkflow = `${diagnosticDispatchWorkflow}\n${diagnosticBuildWorkflow}`;
     const qualityWorkflows = [
       "frontend-tests.yml",
       "rust-tests.yml",
