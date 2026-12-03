@@ -7884,6 +7884,99 @@ describe("frontend test harness", () => {
 
 if (process.platform !== "win32") {
   describe("Native OCR dependency downloads", () => {
+    it("disables the incompatible GCC ARM dot-product path idempotently", async () => {
+      const directory = await mkdtemp(path.join(tmpdir(), "epikrise-ocr-neon-"));
+      try {
+        const script = await readFile(
+          path.join(repoRoot, "scripts/build-native-ocr.sh"),
+          "utf8",
+        );
+        const patchFunction = script.match(
+          /^disable_gcc_neon_dotprod\(\) \{[\s\S]*?^\}/m,
+        );
+        if (!patchFunction) throw new Error("Missing GCC NEON compatibility patch");
+        const source = path.join(directory, "src/arch");
+        const sourceFile = path.join(source, "intsimdmatrixneon.cpp");
+        await mkdir(source, { recursive: true });
+        await writeFile(sourceFile, "#    if __GNUC__ >= 10\n");
+        const runner = path.join(directory, "patch.sh");
+        await writeFile(
+          runner,
+          [
+            "#!/usr/bin/env bash",
+            "set -euo pipefail",
+            patchFunction[0],
+            'disable_gcc_neon_dotprod "$1"',
+            "",
+          ].join("\n"),
+        );
+        await execFile("bash", [runner, directory]);
+        const patched = await readFile(sourceFile, "utf8");
+        expect(patched).toContain("#    if 0");
+        await execFile("bash", [runner, directory]);
+        expect(await readFile(sourceFile, "utf8")).toBe(patched);
+        await writeFile(sourceFile, "unexpected source\n");
+        await expect(execFile("bash", [runner, directory])).rejects.toMatchObject({
+          stderr: expect.stringContaining("Unexpected Tesseract GCC NEON condition"),
+        });
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
+
+    it("builds and installs zlib without building its shared library", async () => {
+      const directory = await mkdtemp(path.join(tmpdir(), "epikrise-ocr-zlib-build-"));
+      try {
+        const script = await readFile(
+          path.join(repoRoot, "scripts/build-native-ocr.sh"),
+          "utf8",
+        );
+        const buildFunction = script.match(/^build_and_install\(\) \{[\s\S]*?^\}/m);
+        if (!buildFunction) throw new Error("Missing OCR build function");
+        const source = path.join(directory, "zlib-1.3.1");
+        const buildDir = path.join(directory, "build");
+        const prefix = path.join(directory, "install");
+        await mkdir(source);
+        await writeFile(
+          path.join(source, "z.c"),
+          "int zlib_fixture(void) { return 0; }\n",
+        );
+        await writeFile(
+          path.join(source, "CMakeLists.txt"),
+          [
+            "cmake_minimum_required(VERSION 3.10)",
+            "project(ZlibFixture C)",
+            "add_library(zlib SHARED z.c)",
+            "add_library(zlibstatic STATIC z.c)",
+            "set_target_properties(zlib zlibstatic PROPERTIES OUTPUT_NAME z)",
+            "install(FILES z.c DESTINATION include)",
+            "",
+          ].join("\n"),
+        );
+        const runner = path.join(directory, "build.sh");
+        await writeFile(
+          runner,
+          [
+            "#!/usr/bin/env bash",
+            "set -euo pipefail",
+            'build_dir="$1"',
+            'prefix="$2"',
+            'cmake_args=("-DCMAKE_INSTALL_PREFIX=$prefix")',
+            buildFunction[0],
+            'build_and_install zlib "$3"',
+            "",
+          ].join("\n"),
+        );
+        await execFile("bash", [runner, buildDir, prefix, source]);
+        await expect(lstat(path.join(prefix, "lib", "libz.a"))).resolves.toBeDefined();
+        await expect(lstat(path.join(prefix, "include", "z.c"))).resolves.toBeDefined();
+        const buildFiles = await readdir(path.join(buildDir, "zlib", "zlib-1.3.1"));
+        expect(buildFiles.filter((file) => /^libz\.(so|dylib)/.test(file))).toEqual([]);
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
+
     it.each([
       "build-native-ocr.sh",
       "build-native-windows-ocr.sh",

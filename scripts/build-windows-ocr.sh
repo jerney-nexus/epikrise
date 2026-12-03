@@ -76,8 +76,8 @@ png_archive="libpng-v1.6.50.tar.gz"
 png_sha256="71158e53cfdf2877bc99bcab33641d78df3f48e6e0daad030afe9cb8c031aa46"
 lept_archive="leptonica-1.87.0.tar.gz"
 lept_sha256="fa2b40c5caea96d1bb93a97486262aed8731b69ce25a84a6bf5d25323e33f631"
-tesseract_archive="tesseract-5.5.0.tar.gz"
-tesseract_sha256="f2fb34ca035b6d087a42875a35a7a5c4155fa9979c6132365b1e5a28ebc3fc11"
+tesseract_archive="tesseract-5.5.5.tar.gz"
+tesseract_sha256="b02cf6f37cfc95be5bf7e4b2d39e51997b1ac41f7beb4e2bd16777bb67561c79"
 
 download_verified() {
   local url="$1"
@@ -128,12 +128,12 @@ ln -sfn "$sysroot/lib/libws2_32.a" "$prefix/lib/libWs2_32.a"
 zlib_archive_path="$(download_verified 'https://zlib.net/fossils/zlib-1.3.1.tar.gz' "$zlib_archive" "$zlib_sha256")"
 png_archive_path="$(download_verified 'https://github.com/glennrp/libpng/archive/refs/tags/v1.6.50.tar.gz' "$png_archive" "$png_sha256")"
 lept_archive_path="$(download_verified 'https://github.com/DanBloomberg/leptonica/archive/refs/tags/1.87.0.tar.gz' "$lept_archive" "$lept_sha256")"
-tesseract_archive_path="$(download_verified 'https://github.com/tesseract-ocr/tesseract/archive/refs/tags/5.5.0.tar.gz' "$tesseract_archive" "$tesseract_sha256")"
+tesseract_archive_path="$(download_verified 'https://github.com/tesseract-ocr/tesseract/archive/refs/tags/5.5.5.tar.gz' "$tesseract_archive" "$tesseract_sha256")"
 
 zlib_source="$(extract_source "$zlib_archive_path" "zlib-1.3.1")"
 png_source="$(extract_source "$png_archive_path" "libpng-1.6.50")"
 lept_source="$(extract_source "$lept_archive_path" "leptonica-1.87.0")"
-tesseract_source="$(extract_source "$tesseract_archive_path" "tesseract-5.5.0")"
+tesseract_source="$(extract_source "$tesseract_archive_path" "tesseract-5.5.5")"
 bash "$repo_root/scripts/patch-windows-ocr-cmake.sh" "$zlib_source" "$tesseract_source"
 
 cross_args=(
@@ -196,7 +196,6 @@ build_and_install tesseract "$tesseract_source" \
   -DDISABLE_CURL=ON \
   -DDISABLE_TIFF=ON \
   -DOPENMP_BUILD=OFF \
-  -DSW_BUILD=OFF \
   -DLEPT_TIFF_RESULT:STRING=1 \
   -DLEPT_TIFF_COMPILE_SUCCESS:BOOL=TRUE \
   -DLeptonica_DIR="$prefix/lib/cmake/leptonica"
