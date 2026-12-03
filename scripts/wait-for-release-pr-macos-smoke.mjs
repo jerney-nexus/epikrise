@@ -53,6 +53,7 @@ export const smokeTrustedPaths = [
   "scripts/build-native-windows-ocr.sh",
   "scripts/build-windows-ocr.sh",
   "scripts/patch-windows-ocr-cmake.sh",
+  "scripts/patch-windows-ocr-processor.mjs",
   "scripts/verify-binary-architecture.mjs",
   "scripts/verify-runtime-dependencies.mjs",
   "src-tauri/tauri.release.conf.json",
