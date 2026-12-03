@@ -191,7 +191,11 @@ function nativeBuildEvidence(
   };
 }
 
-async function writeLinuxBundleFile(bundleRoot: string, name: string, content: string) {
+async function writeLinuxBundleFile(
+  bundleRoot: string,
+  name: string,
+  content: string | Buffer,
+) {
   const packageDirectory = name.endsWith(".deb")
     ? "deb"
     : name.endsWith(".rpm")
