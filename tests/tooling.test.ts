@@ -4402,6 +4402,23 @@ describe("signed release artifacts", () => {
     );
   });
 
+  it("configures Linux application menu categories for deb and rpm", async () => {
+    const config = JSON.parse(
+      await readFile(path.join(repoRoot, "src-tauri/tauri.linux.conf.json"), "utf8"),
+    );
+    const template = await readFile(
+      path.join(repoRoot, "src-tauri/linux.desktop"),
+      "utf8",
+    );
+
+    expect(config.bundle.category).toBe("Medical");
+    expect(config.bundle.linux.deb.desktopTemplate).toBe("linux.desktop");
+    expect(config.bundle.linux.rpm.desktopTemplate).toBe("linux.desktop");
+    expect(template).toMatch(
+      /^Categories=Office;Science;MedicalSoftware;ArtificialIntelligence;$/m,
+    );
+  });
+
   it("keeps signed release publication separate from diagnostic builds", async () => {
     // The matrix build lives in the reusable workflow; prepend it so the signed-release
     // job slices below stay contiguous.
