@@ -191,6 +191,23 @@ function nativeBuildEvidence(
   };
 }
 
+async function writeLinuxBundleFile(bundleRoot: string, name: string, content: string) {
+  const packageDirectory = name.endsWith(".deb")
+    ? "deb"
+    : name.endsWith(".rpm")
+      ? "rpm"
+      : name.endsWith(".AppImage") || name.endsWith(".AppImage.sig")
+        ? "appimage"
+        : undefined;
+  if (!packageDirectory) throw new Error(`Unsupported Linux package fixture: ${name}`);
+
+  const directory = path.join(bundleRoot, packageDirectory);
+  await mkdir(directory, { recursive: true });
+  const filePath = path.join(directory, name);
+  await writeFile(filePath, content);
+  return filePath;
+}
+
 function syntheticBuildProvenance(commit: string) {
   return {
     source: {
@@ -3747,69 +3764,162 @@ describe("six-target desktop build tooling", () => {
     ).toThrow("did not succeed");
   });
 
-  it("stages architecture-specific packages with a commit and checksum manifest", async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), "epikrise-desktop-stage-"));
-    const bundleRoot = path.join(directory, "bundle");
-    const stageRoot = path.join(directory, "stage");
-    const target = desktopTargets[0];
-    const packageContents = ["deb", "rpm", "AppImage"];
+  it.each(desktopTargets.slice(0, 2))(
+    "stages only final packages for %s with a commit and checksum manifest",
+    async (target) => {
+      const directory = await mkdtemp(path.join(tmpdir(), "epikrise-desktop-stage-"));
+      const bundleRoot = path.join(directory, "bundle");
+      const stageRoot = path.join(directory, "stage");
+      const packageContents = ["deb", "rpm", "AppImage"];
 
-    try {
-      await mkdir(bundleRoot, { recursive: true });
-      for (const extension of packageContents) {
-        await writeFile(
-          path.join(bundleRoot, `epikrise.${extension}`),
-          `synthetic ${extension}`,
+      try {
+        await mkdir(bundleRoot, { recursive: true });
+        for (const extension of packageContents) {
+          await writeLinuxBundleFile(
+            bundleRoot,
+            `epikrise.${extension}`,
+            `synthetic ${extension}`,
+          );
+        }
+        const appimageDirectory = path.join(bundleRoot, "appimage");
+        const toolsDirectory = path.join(appimageDirectory, "tools");
+        await Promise.all([
+          mkdir(toolsDirectory, { recursive: true }),
+          mkdir(path.join(appimageDirectory, "AppDir"), { recursive: true }),
+        ]);
+        await Promise.all([
+          writeFile(
+            path.join(toolsDirectory, "linuxdeploy-ARCH.AppImage"),
+            "linuxdeploy helper",
+          ),
+          writeFile(
+            path.join(toolsDirectory, "linuxdeploy-plugin-appimage-ARCH.AppImage"),
+            "linuxdeploy plugin helper",
+          ),
+          writeFile(
+            path.join(appimageDirectory, "AppDir", "epikrise.AppImage"),
+            "nested AppDir fixture",
+          ),
+        ]);
+        if (process.platform !== "win32") {
+          await symlink(
+            path.join(toolsDirectory, "linuxdeploy-ARCH.AppImage"),
+            path.join(appimageDirectory, "linuxdeploy-link.AppImage"),
+          );
+        }
+
+        const manifest = await stagePackages({
+          target,
+          commit,
+          requestId,
+          bundleRoot,
+          stageRoot,
+          packageFamily: "desktop",
+          nativeBuild: nativeBuildEvidence(target),
+          sourceArchiveSha256: "b".repeat(64),
+          cacheKey: `synthetic-${commit}`,
+          cacheRestored: false,
+        });
+
+        expect(manifest).toMatchObject({
+          schema_version: 3,
+          request_id: requestId,
+          commit,
+          target,
+          package_family: "desktop",
+          native_build: {
+            runner_os: "Linux",
+            runner_arch: target.startsWith("aarch64-") ? "ARM64" : "X64",
+            rust_host: target,
+            target,
+            build_mode: "diagnostic",
+          },
+          source: {
+            commit,
+            archive_sha256: "b".repeat(64),
+          },
+          cache: {
+            key: `synthetic-${commit}`,
+            restored: false,
+          },
+          signed: false,
+        });
+        expect(manifest.files).toHaveLength(3);
+        expect(manifest.files.map((file) => path.basename(file.path)).sort()).toEqual([
+          "epikrise.AppImage",
+          "epikrise.deb",
+          "epikrise.rpm",
+        ]);
+        expect(manifest.files.map((file) => file.sha256).sort()).toEqual(
+          packageContents
+            .map((extension) =>
+              createHash("sha256").update(`synthetic ${extension}`).digest("hex"),
+            )
+            .sort(),
         );
+      } finally {
+        await rm(directory, { recursive: true, force: true });
       }
-      const manifest = await stagePackages({
+    },
+  );
+
+  it.each(desktopTargets.slice(0, 2))(
+    "rejects missing and ambiguous final packages for %s",
+    async (target) => {
+      const directory = await mkdtemp(
+        path.join(tmpdir(), "epikrise-desktop-package-count-"),
+      );
+      const bundleRoot = path.join(directory, "bundle");
+      const appimageTools = path.join(bundleRoot, "appimage", "tools");
+      const stageOptions = {
         target,
         commit,
         requestId,
         bundleRoot,
-        stageRoot,
-        packageFamily: "desktop",
+        packageFamily: "desktop" as const,
         nativeBuild: nativeBuildEvidence(target),
         sourceArchiveSha256: "b".repeat(64),
         cacheKey: `synthetic-${commit}`,
         cacheRestored: false,
-      });
+      };
 
-      expect(manifest).toMatchObject({
-        schema_version: 3,
-        request_id: requestId,
-        commit,
-        target,
-        package_family: "desktop",
-        native_build: {
-          runner_os: "Linux",
-          runner_arch: "X64",
-          rust_host: target,
-          target,
-          build_mode: "diagnostic",
-        },
-        source: {
-          commit,
-          archive_sha256: "b".repeat(64),
-        },
-        cache: {
-          key: `synthetic-${commit}`,
-          restored: false,
-        },
-        signed: false,
-      });
-      expect(manifest.files).toHaveLength(3);
-      expect(manifest.files.map((file) => file.sha256).sort()).toEqual(
-        packageContents
-          .map((extension) =>
-            createHash("sha256").update(`synthetic ${extension}`).digest("hex"),
-          )
-          .sort(),
-      );
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-  });
+      try {
+        await Promise.all([
+          mkdir(path.join(bundleRoot, "deb", "nested"), { recursive: true }),
+          mkdir(path.join(bundleRoot, "rpm"), { recursive: true }),
+          mkdir(appimageTools, { recursive: true }),
+        ]);
+        await Promise.all([
+          writeFile(path.join(bundleRoot, "deb", "nested", "epikrise.deb"), "nested"),
+          writeFile(path.join(bundleRoot, "rpm", "epikrise.rpm"), "rpm"),
+          writeFile(path.join(appimageTools, "linuxdeploy-ARCH.AppImage"), "helper"),
+          writeFile(
+            path.join(appimageTools, "linuxdeploy-plugin-appimage-ARCH.AppImage"),
+            "plugin helper",
+          ),
+        ]);
+        await expect(
+          stagePackages({
+            ...stageOptions,
+            stageRoot: path.join(directory, "missing"),
+          }),
+        ).rejects.toThrow(`Expected exactly one .deb package for ${target}, found 0.`);
+
+        await writeLinuxBundleFile(bundleRoot, "epikrise.deb", "deb");
+        await writeLinuxBundleFile(bundleRoot, "duplicate.deb", "duplicate deb");
+        await writeLinuxBundleFile(bundleRoot, "epikrise.rpm", "rpm");
+        await writeLinuxBundleFile(bundleRoot, "epikrise.AppImage", "AppImage");
+        await expect(
+          stagePackages({
+            ...stageOptions,
+            stageRoot: path.join(directory, "ambiguous"),
+          }),
+        ).rejects.toThrow(`Expected exactly one .deb package for ${target}, found 2.`);
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("stages Store MSIX separately with target-bound integrity evidence", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "epikrise-store-msix-stage-"));
@@ -5231,14 +5341,17 @@ describe("signed release artifacts", () => {
           ? [".exe", ".exe.sig"]
           : targetSuffixes[target];
         for (const suffix of sourceSuffixes) {
-          await writeFile(
-            path.join(bundleRoot, `epikrise${suffix}`),
-            suffix.endsWith(".sig")
-              ? `signature-${target}`
-              : isWindows
-                ? createBinaryHeader(target)
-                : `bundle-${target}`,
-          );
+          const fileName = `epikrise${suffix}`;
+          const content = suffix.endsWith(".sig")
+            ? `signature-${target}`
+            : isWindows
+              ? createBinaryHeader(target)
+              : `bundle-${target}`;
+          if (target.endsWith("-unknown-linux-gnu")) {
+            await writeLinuxBundleFile(bundleRoot, fileName, content);
+          } else {
+            await writeFile(path.join(bundleRoot, fileName), content);
+          }
           if (isWindows) {
             await writeFile(
               path.join(bootstrapperRoot, `epikrise${suffix}`),
@@ -5247,6 +5360,20 @@ describe("signed release artifacts", () => {
                 : createBinaryHeader(target),
             );
           }
+        }
+        if (target.endsWith("-unknown-linux-gnu")) {
+          const toolsDirectory = path.join(bundleRoot, "appimage", "tools");
+          await mkdir(toolsDirectory, { recursive: true });
+          await Promise.all([
+            writeFile(
+              path.join(toolsDirectory, "linuxdeploy-ARCH.AppImage"),
+              "linuxdeploy helper",
+            ),
+            writeFile(
+              path.join(toolsDirectory, "linuxdeploy-plugin-appimage-ARCH.AppImage"),
+              "linuxdeploy plugin helper",
+            ),
+          ]);
         }
         if (isWindows) {
           await writeWebViewModeRecord(bundleRoot, "offlineInstaller", "epikrise.exe");
@@ -5678,7 +5805,7 @@ describe("signed release artifacts", () => {
       for (const suffix of targetSuffixes[releaseTargets[0]].filter(
         (value) => !value.endsWith(".sig"),
       )) {
-        await writeFile(path.join(bundleRoot, `epikrise${suffix}`), "bundle");
+        await writeLinuxBundleFile(bundleRoot, `epikrise${suffix}`, "bundle");
       }
       await expect(
         stageReleaseArtifacts({
@@ -5695,6 +5822,58 @@ describe("signed release artifacts", () => {
           cacheRestored: false,
         }),
       ).rejects.toThrow(".AppImage.sig");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects duplicate final AppImages while ignoring nested helper images", async () => {
+    const directory = await mkdtemp(
+      path.join(tmpdir(), "epikrise-duplicate-release-appimage-"),
+    );
+    const bundleRoot = path.join(directory, "bundle");
+    const target = releaseTargets[0];
+
+    try {
+      await writeLinuxBundleFile(bundleRoot, "epikrise.deb", "deb");
+      await writeLinuxBundleFile(bundleRoot, "epikrise.rpm", "rpm");
+      await writeLinuxBundleFile(bundleRoot, "epikrise.AppImage", "AppImage");
+      await writeLinuxBundleFile(bundleRoot, "epikrise.AppImage.sig", "signature");
+      await writeLinuxBundleFile(
+        bundleRoot,
+        "epikrise-duplicate.AppImage",
+        "duplicate",
+      );
+      const toolsDirectory = path.join(bundleRoot, "appimage", "tools");
+      await mkdir(toolsDirectory, { recursive: true });
+      await Promise.all([
+        writeFile(
+          path.join(toolsDirectory, "linuxdeploy-x86_64.AppImage"),
+          "linuxdeploy helper",
+        ),
+        writeFile(
+          path.join(toolsDirectory, "linuxdeploy-plugin-appimage-x86_64.AppImage"),
+          "linuxdeploy plugin helper",
+        ),
+      ]);
+
+      await expect(
+        stageReleaseArtifacts({
+          target,
+          bundleRoot,
+          stageRoot: path.join(directory, "staged"),
+          commit: releaseCommit,
+          version: "2026.9.4",
+          resourceRoot: path.join(directory, "resources", "ocr"),
+          binaryRoot: path.join(directory, "binaries"),
+          nativeBuild: nativeBuildEvidence(target, "signed-release"),
+          sourceArchiveSha256: "b".repeat(64),
+          cacheKey: `synthetic-${target}-cache`,
+          cacheRestored: false,
+        }),
+      ).rejects.toThrow(
+        `Expected exactly one .AppImage artifact for ${target}, found 2.`,
+      );
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
