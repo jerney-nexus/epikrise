@@ -158,10 +158,11 @@ cross_args=(
 build_and_install() {
   local name="$1"
   local source="$2"
+  local dependency_build_dir="$build_dir/$name/${source##*/}"
   shift 2
-  cmake -S "$source" -B "$build_dir/$name" "${cross_args[@]}" "$@"
-  cmake --build "$build_dir/$name" --parallel
-  cmake --install "$build_dir/$name"
+  cmake -S "$source" -B "$dependency_build_dir" "${cross_args[@]}" "$@"
+  cmake --build "$dependency_build_dir" --parallel
+  cmake --install "$dependency_build_dir"
 }
 
 build_and_install zlib "$zlib_source" \

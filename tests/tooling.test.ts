@@ -7884,6 +7884,75 @@ describe("frontend test harness", () => {
 
 if (process.platform !== "win32") {
   describe("Native OCR dependency downloads", () => {
+    it.each([
+      "build-native-ocr.sh",
+      "build-native-windows-ocr.sh",
+      "build-windows-ocr.sh",
+    ])(
+      "configures source upgrades with an existing CMake cache in %s",
+      async (scriptName) => {
+        const directory = await mkdtemp(path.join(tmpdir(), "epikrise-ocr-cache-"));
+        try {
+          const script = await readFile(
+            path.join(repoRoot, "scripts", scriptName),
+            "utf8",
+          );
+          const buildFunction = script.match(/^build_and_install\(\) \{[\s\S]*?^\}/m);
+          if (!buildFunction) throw new Error("Missing OCR build function");
+          const buildDir = path.join(directory, "build cache");
+          const prefix = path.join(directory, "install");
+          const sources = ["1.85.0", "1.87.0"].map((version) =>
+            path.join(directory, "source cache", `leptonica-${version}`),
+          );
+          for (const [index, source] of sources.entries()) {
+            await mkdir(source, { recursive: true });
+            await writeFile(
+              path.join(source, "CMakeLists.txt"),
+              [
+                "cmake_minimum_required(VERSION 3.10)",
+                "project(OcrCacheFixture LANGUAGES NONE)",
+                `install(FILES "\${CMAKE_CURRENT_SOURCE_DIR}/version.txt" DESTINATION share RENAME version-${index}.txt)`,
+                "",
+              ].join("\n"),
+            );
+            await writeFile(path.join(source, "version.txt"), String(index));
+          }
+          const legacyBuildDir = path.join(buildDir, "leptonica");
+          await execFile("cmake", ["-S", sources[0], "-B", legacyBuildDir]);
+          const legacyCache = await readFile(
+            path.join(legacyBuildDir, "CMakeCache.txt"),
+            "utf8",
+          );
+          const runner = path.join(directory, "build.sh");
+          await writeFile(
+            runner,
+            [
+              "#!/usr/bin/env bash",
+              "set -euo pipefail",
+              'build_dir="$1"',
+              'prefix="$2"',
+              'cmake_args=("-DCMAKE_INSTALL_PREFIX=$prefix")',
+              'cross_args=("${cmake_args[@]}")',
+              buildFunction[0],
+              'build_and_install leptonica "$3"',
+              "",
+            ].join("\n"),
+          );
+          for (const index of [0, 1, 1, 0]) {
+            await execFile("bash", [runner, buildDir, prefix, sources[index]]);
+            expect(
+              await readFile(path.join(prefix, `share/version-${index}.txt`), "utf8"),
+            ).toBe(String(index));
+          }
+          expect(
+            await readFile(path.join(legacyBuildDir, "CMakeCache.txt"), "utf8"),
+          ).toBe(legacyCache);
+        } finally {
+          await rm(directory, { recursive: true, force: true });
+        }
+      },
+    );
+
     it("uses the same verified Leptonica release in every OCR build path", async () => {
       const scriptNames = [
         "build-native-ocr.sh",
