@@ -7884,6 +7884,37 @@ describe("frontend test harness", () => {
 
 if (process.platform !== "win32") {
   describe("Native OCR dependency downloads", () => {
+    it("uses the same verified Leptonica release in every OCR build path", async () => {
+      const scriptNames = [
+        "build-native-ocr.sh",
+        "build-native-windows-ocr.sh",
+        "build-windows-ocr.sh",
+      ];
+      const sources = await Promise.all(
+        scriptNames.map((name) =>
+          readFile(path.join(repoRoot, "scripts", name), "utf8"),
+        ),
+      );
+      const pins = sources.map((source) => ({
+        archive: source.match(/^lept_archive="([^"]+)"$/m)?.[1],
+        checksum: source.match(/^lept_sha256="([^"]+)"$/m)?.[1],
+        urlVersion: source.match(
+          /leptonica\/archive\/refs\/tags\/([^/]+)\.tar\.gz/,
+        )?.[1],
+        sourceVersion: source.match(
+          /extract_source "\$lept_archive_path" "leptonica-([^"]+)"/,
+        )?.[1],
+      }));
+
+      expect(pins[0]).toMatchObject({
+        archive: "leptonica-1.87.0.tar.gz",
+        checksum: "fa2b40c5caea96d1bb93a97486262aed8731b69ce25a84a6bf5d25323e33f631",
+        urlVersion: "1.87.0",
+        sourceVersion: "1.87.0",
+      });
+      expect(pins).toEqual([pins[0], pins[0], pins[0]]);
+    });
+
     it.each([true, false])(
       "uses the verified zlib mirror only when its checksum matches: %s",
       async (validMirror) => {
