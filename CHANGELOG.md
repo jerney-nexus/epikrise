@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2026.12.0] - 2026-12-04
+
 ### 🐛 Bug Fixes
 
 - The filesystem syscall dependency uses rustix 1.1.6, fixing the zero-length xattr initialization advisory.
@@ -18,6 +20,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Linux Debian and RPM packages now classify the application launcher under Office and Science, with Medical Software and Artificial Intelligence categories, helping category-based menus organize Epikrise (#395).
 - Store listing draft verification tolerates known Partner Center-managed read-back differences while retaining package and approval checks.
 - Store listing sync can retry a published release from `main` using current workflow tooling without creating a new release tag.
+
+### 🚀 Features
+
+- _(repo)_ Improve GitHub contribution workflows
+
+### 🐛 Bug Fixes
+
+- Enable safe Store metadata retries
+- Fall back to verified zlib release archive
+- Patch vulnerable pnpm and calamine dependencies (#410)
+- Categorize Linux desktop launcher (#404)
+- Upgrade Leptonica and isolate OCR CMake caches (#391) (#405)
+- Upgrade Linux GTK stack to patched GLib (#17) (#407)
+- Upgrade rustix to 1.1.6 (#409)
+
+### 📚 Documentation
+
+- Disambiguate AGENTS.md instruction link (#418)
+- Document platform system requirements (#419)
+- Clarify PR fixture checklist (#421) (#423)
+
+### ⚙️ Miscellaneous Tasks
+
+- Update pnpm to 12.23.0
+- Extract desktop diagnostics into reusable workflow (#403) (#406)
+- Add Prettier shell plugin (#417) (#422)
 
 ## [2026.11.11] - 2026-11-26
 
@@ -615,4 +643,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [2026.11.9]: https://github.com/jerney-nexus/epikrise/compare/v2026.11.8...v2026.11.9
 [2026.11.10]: https://github.com/jerney-nexus/epikrise/compare/v2026.11.9...v2026.11.10
 [2026.11.11]: https://github.com/jerney-nexus/epikrise/compare/v2026.11.10...v2026.11.11
-[Unreleased]: https://github.com/jerney-nexus/epikrise/compare/v2026.11.11...HEAD
+[2026.12.0]: https://github.com/jerney-nexus/epikrise/compare/v2026.11.11...v2026.12.0
+[Unreleased]: https://github.com/jerney-nexus/epikrise/compare/v2026.12.0...HEAD
