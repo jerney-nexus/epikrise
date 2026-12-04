@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### 🐛 Bug Fixes
 
+- The spreadsheet importer uses calamine 0.39, which includes fixes for denial-of-service issues in legacy spreadsheet parsers.
 - Store listing draft verification tolerates known Partner Center-managed read-back differences while retaining package and approval checks.
 - Store listing sync can retry a published release from `main` using current workflow tooling without creating a new release tag.
 
