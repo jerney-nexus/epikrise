@@ -1,6 +1,6 @@
 # actionlint 1.7.12 does not recognize this runner label or concurrency.queue.
 paths:
-  .github/workflows/desktop-builds.yml:
+  .github/workflows/desktop-diagnostic-build.yml:
     ignore:
       - 'label "windows-11-vs2026-arm" is unknown'
   .github/workflows/signed-release.yml:

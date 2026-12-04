@@ -16,6 +16,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { deriveReleaseVersions } from "./prepare-release.mjs";
+import { findLinuxFinalPackages } from "./bundle-packages.mjs";
 import { assertBuildProvenance, createBuildProvenance } from "./build-provenance.mjs";
 import { assertNativeBuildMetadata } from "./verify-native-build-environment.mjs";
 
@@ -290,7 +291,9 @@ export async function stageReleaseArtifacts({
     if (!isNotFoundError(error)) throw error;
   }
 
-  const files = await collectFiles(bundleRoot);
+  const files = target.endsWith("-unknown-linux-gnu")
+    ? await findLinuxFinalPackages(bundleRoot, config.suffixes)
+    : await collectFiles(bundleRoot);
   /** @type {Array<{ sourcePath: string, prefix: string }>} */
   const selected = [];
   if (config.family) {

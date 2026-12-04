@@ -16,6 +16,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { assertBuildProvenance, createBuildProvenance } from "./build-provenance.mjs";
+import { findLinuxFinalPackages } from "./bundle-packages.mjs";
 import { deriveReleaseVersions } from "./prepare-release.mjs";
 import { assertNativeBuildMetadata } from "./verify-native-build-environment.mjs";
 
@@ -123,9 +124,13 @@ export function selectMatchingRun(runs, requestId, commit) {
 export function assertSuccessfulJobs(jobs) {
   const conclusions = new Map(jobs.map((job) => [job.name, job.conclusion]));
   for (const target of desktopTargets) {
+    const jobName = `Build ${target}`;
+    const groupedJobName = `Build desktop diagnostic packages / ${jobName}`;
     assert(
-      conclusions.get(`Build ${target}`) === "success",
-      `Required build job did not succeed: Build ${target}.`,
+      (conclusions.has(groupedJobName)
+        ? conclusions.get(groupedJobName)
+        : conclusions.get(jobName)) === "success",
+      `Required build job did not succeed: ${jobName}.`,
     );
   }
 }
@@ -227,6 +232,20 @@ async function findPackages(bundleRoot, target, packageFamily) {
     suffixes.length > 0,
     `Unsupported ${packageFamily} package target: ${target}.`,
   );
+  if (packageFamily === "desktop" && target.endsWith("-unknown-linux-gnu")) {
+    const packages = await findLinuxFinalPackages(bundleRoot, suffixes);
+    for (const suffix of suffixes) {
+      const count = packages.filter((filePath) =>
+        path.basename(filePath).endsWith(suffix),
+      ).length;
+      assert(
+        count === 1,
+        `Expected exactly one ${suffix} package for ${target}, found ${count}.`,
+      );
+    }
+    return packages;
+  }
+
   const bundleDirectory =
     packageFamily === "desktop" && target.endsWith("-pc-windows-msvc")
       ? path.join(bundleRoot, "nsis")
