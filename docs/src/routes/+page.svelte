@@ -6,6 +6,7 @@
   // Decorative 24px line icons, keyed by section id from index.md.
   const icons = {
     download: "M12 3v12m-5-5 5 5 5-5M5 21h14",
+    "system-requirements": "M4 4h16v12H4zM12 16v4m-4 0h8",
     privacy: "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z",
     project:
       "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1",
