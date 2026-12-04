@@ -44,7 +44,7 @@
           "Fallinhalte an externe Endpunkte nur nach Bestätigung je Fall, Anbieter und Endpunkt",
           "Oberfläche auf Deutsch, Englisch, Französisch, Italienisch und Spanisch"
         ],
-        "ReleaseNotes": "Kleine Verbesserungen erhöhen die Zuverlässigkeit von Store-Updates.",
+        "ReleaseNotes": "Diese Version verbessert Sicherheit und Zuverlässigkeit und ordnet die App in Linux-Menüs klarer ein.",
         "Images": [
           {
             "FileName": "Screenshot 2026-11-09 014756.png",
@@ -125,7 +125,7 @@
           "Case content sent to remote endpoints only after confirmation per case, provider and endpoint",
           "Interface in German, English, French, Italian and Spanish"
         ],
-        "ReleaseNotes": "Minor improvements to the reliability of Store updates.",
+        "ReleaseNotes": "This release improves security and reliability, with clearer app categorization in Linux menus.",
         "Images": [
           {
             "FileName": "Screenshot 2026-11-09 023845.png",
@@ -206,7 +206,7 @@
           "Contenu de dossier envoyé à des points de terminaison externes seulement après confirmation par dossier, fournisseur et point de terminaison",
           "Interface en allemand, anglais, français, italien et espagnol"
         ],
-        "ReleaseNotes": "De légères améliorations renforcent la fiabilité des mises à jour du Store.",
+        "ReleaseNotes": "Cette version améliore la sécurité et la fiabilité, et clarifie la catégorie de l’application dans les menus Linux.",
         "Images": [
           {
             "FileName": "Screenshot 2026-11-17 155300.png",
@@ -287,7 +287,7 @@
           "Contenuti dei casi inviati a endpoint remoti solo dopo conferma per caso, fornitore ed endpoint",
           "Interfaccia in tedesco, inglese, francese, italiano e spagnolo"
         ],
-        "ReleaseNotes": "Piccoli miglioramenti aumentano l'affidabilità degli aggiornamenti dello Store.",
+        "ReleaseNotes": "Questa versione migliora la sicurezza e l'affidabilità e rende più chiara la categoria dell'app nei menu Linux.",
         "Images": [
           {
             "FileName": "Screenshot 2026-11-17 155540.png",
@@ -368,7 +368,7 @@
           "Contenido de los casos enviado a endpoints remotos solo tras confirmación por caso, proveedor y endpoint",
           "Interfaz en alemán, inglés, francés, italiano y español"
         ],
-        "ReleaseNotes": "Pequeñas mejoras aumentan la fiabilidad de las actualizaciones de Store.",
+        "ReleaseNotes": "Esta versión mejora la seguridad y la fiabilidad, y muestra la aplicación en una categoría más clara en los menús de Linux.",
         "Images": [
           {
             "FileName": "Screenshot 2026-11-17 155604.png",
