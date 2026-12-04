@@ -56,6 +56,14 @@ pnpm tauri dev
 
 Each release publishes signed `.deb` and `.rpm` packages to `https://packages.jerney.nexus/`. Setup steps for apt and dnf are in the [wiki](https://github.com/jerney-nexus/epikrise/wiki/Linux-Package-Repositories). Publishing is handled by the central [linux-repositories](https://github.com/jerney-nexus/linux-repositories#readme) repository.
 
+## System requirements
+
+- macOS 11 or newer; Apple Silicon or Intel. Intel runtime support is not yet verified.
+- Linux amd64 or arm64 desktop distribution with GTK and WebKitGTK support.
+- Windows 10 or newer on x64 or ARM64.
+
+Platform-specific installer and build details are in [Installers](https://github.com/jerney-nexus/epikrise/wiki/Installers).
+
 ## Documentation
 
 Detailed guides are in the [wiki](https://github.com/jerney-nexus/epikrise/wiki):
