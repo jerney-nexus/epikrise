@@ -5,8 +5,8 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 if [[ "${GITHUB_ACTIONS:-}" == "true" ||
-      "${CI:-}" =~ ^([Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]|1)$ ||
-      -n "${GITLAB_CI:-}${CIRCLECI:-}${JENKINS_URL:-}${BUILD_NUMBER:-}${TF_BUILD:-}${TEAMCITY_VERSION:-}${BUILDKITE:-}${DRONE:-}${CODEBUILD_BUILD_ID:-}" ]]; then
+  "${CI:-}" =~ ^([Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]|1)$ ||
+  -n "${GITLAB_CI:-}${CIRCLECI:-}${JENKINS_URL:-}${BUILD_NUMBER:-}${TF_BUILD:-}${TEAMCITY_VERSION:-}${BUILDKITE:-}${DRONE:-}${CODEBUILD_BUILD_ID:-}" ]]; then
   printf 'Linux Windows cross-builds are for interactive human use and cannot run in CI.\n' >&2
   exit 1
 fi
@@ -56,7 +56,7 @@ fi
 
 host_triple="$(rustc -vV | sed -n 's/^host: //p')"
 case "$host_triple" in
-  x86_64-*-linux-*|aarch64-*-linux-*) ;;
+  x86_64-*-linux-* | aarch64-*-linux-*) ;;
   *)
     printf 'Windows cross-builds require a native Linux x64 or ARM64 Rust host; found %s.\n' \
       "${host_triple:-unknown}" >&2
@@ -84,7 +84,7 @@ if [[ -z "$clang_path" ]]; then
 fi
 export EPIKRISE_WINDOWS_CLANG="$clang_path"
 ln -sfn "$repo_root/scripts/clang-xwin.sh" "$tool_wrapper_dir/clang"
-if ! command -v clang-cl >/dev/null 2>&1; then
+if ! command -v clang-cl > /dev/null 2>&1; then
   ln -sfn "$clang_path" "$tool_wrapper_dir/clang-cl"
 fi
 export PATH="$tool_wrapper_dir:$PATH"
@@ -101,8 +101,8 @@ for target in "${targets[@]}"; do
     XWIN_CRT_VERSION="$crt_version" \
     XWIN_CROSS_COMPILER=clang-cl \
     bash scripts/with-cargo-host-target.sh \
-      pnpm exec tauri build \
-        --runner cargo-xwin \
-        --target "$target" \
-        --config '{"bundle":{"targets":["nsis"]}}'
+    pnpm exec tauri build \
+    --runner cargo-xwin \
+    --target "$target" \
+    --config '{"bundle":{"targets":["nsis"]}}'
 done

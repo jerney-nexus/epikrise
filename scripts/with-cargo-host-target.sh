@@ -55,11 +55,11 @@ if [[ "$native_only" == true ]]; then
       ;;
     Darwin)
       physical_os_family="darwin"
-      if [[ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" == "1" ]]; then
+      if [[ "$(sysctl -n hw.optional.arm64 2> /dev/null || true)" == "1" ]]; then
         physical_arch="aarch64"
       fi
       ;;
-    MINGW*|MSYS*|CYGWIN*)
+    MINGW* | MSYS* | CYGWIN*)
       physical_os_family="windows"
       physical_arch="$(bash "$repo_root/scripts/detect-windows-os-architecture.sh")"
       ;;
@@ -70,10 +70,10 @@ if [[ "$native_only" == true ]]; then
   esac
 
   case "$physical_arch" in
-    x86_64|amd64|AMD64)
+    x86_64 | amd64 | AMD64)
       physical_arch="x86_64"
       ;;
-    aarch64|arm64|ARM64)
+    aarch64 | arm64 | ARM64)
       physical_arch="aarch64"
       ;;
     *)
@@ -136,9 +136,9 @@ if [[ "$native_only" == true ]]; then
 
   after_separator=false
   while [[ $# -gt 0 ]]; do
-    if [[ ( "$tauri_build" == true || "$tauri_dev" == true ) && "$after_separator" == false ]]; then
+    if [[ ("$tauri_build" == true || "$tauri_dev" == true) && "$after_separator" == false ]]; then
       case "$1" in
-        --runner|-r)
+        --runner | -r)
           runner_specified=true
           runner_option="$1"
           shift
@@ -151,7 +151,7 @@ if [[ "$native_only" == true ]]; then
             exit 1
           fi
           ;;
-        --runner=*|-r=*)
+        --runner=* | -r=*)
           runner_specified=true
           runner="${1#*=}"
           if [[ -z "$runner" ]]; then
@@ -200,9 +200,9 @@ if [[ "$native_only" == true ]]; then
                   fi
                   break
                   ;;
-                d|v)
+                d | v)
                   ;;
-                c|f|t)
+                c | f | t)
                   break
                   ;;
                 *)
@@ -238,7 +238,7 @@ if [[ "$validate_only" == true ]]; then
   exit 0
 fi
 
-if [[ "$native_only" == true && ( "$tauri_build" == true || "$tauri_dev" == true ) && "$runner_specified" == false && "${command_args[0]:-}" == "tauri" ]]; then
+if [[ "$native_only" == true && ("$tauri_build" == true || "$tauri_dev" == true) && "$runner_specified" == false && "${command_args[0]:-}" == "tauri" ]]; then
   runner_insert_at="${#command_args[@]}"
   for index in "${!command_args[@]}"; do
     if [[ "${command_args[$index]}" == "--" ]]; then

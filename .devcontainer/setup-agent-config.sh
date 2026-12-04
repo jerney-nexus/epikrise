@@ -41,8 +41,8 @@ link_host_entries /home/vscode/.copilot-host /home/vscode/.copilot \
   skills agents instructions prompts
 
 # Preserve CLI sessions created before its home moved to a writable volume.
-if [[ -d /home/vscode/.copilot-host/session-state \
-  && ! -e /home/vscode/.copilot/session-state ]]; then
+if [[ -d /home/vscode/.copilot-host/session-state &&
+  ! -e /home/vscode/.copilot/session-state ]]; then
   cp -R /home/vscode/.copilot-host/session-state /home/vscode/.copilot/
 fi
 

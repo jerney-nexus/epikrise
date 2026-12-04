@@ -5,7 +5,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 target="${1:-}"
 host_os="$(uname -s)"
 case "$host_os" in
-  MINGW*|MSYS*|CYGWIN*) ;;
+  MINGW* | MSYS* | CYGWIN*) ;;
   *)
     printf 'Native MSVC OCR builds require a physical Windows host.\n' >&2
     exit 1
@@ -103,8 +103,8 @@ done
 export MSYS2_ENV_CONV_EXCL="$msys2_env_conv_excl"
 
 for tool in cmake ninja cl dumpbin curl tar grep; do
-  if ! command -v "$tool" >/dev/null 2>&1 \
-    && ! command -v "$tool.exe" >/dev/null 2>&1; then
+  if ! command -v "$tool" > /dev/null 2>&1 \
+    && ! command -v "$tool.exe" > /dev/null 2>&1; then
     printf 'Required native Windows OCR build tool is missing: %s.\n' "$tool" >&2
     exit 1
   fi
@@ -130,7 +130,7 @@ binary_dir="${EPIKRISE_OCR_BINARY_DIR:-$repo_root/src-tauri/binaries}"
 mkdir -p "$download_dir" "$source_dir" "$build_dir" "$prefix"
 
 file_sha256() {
-  if command -v sha256sum >/dev/null 2>&1; then
+  if command -v sha256sum > /dev/null 2>&1; then
     sha256sum "$1" | awk '{print $1}'
   else
     shasum -a 256 "$1" | awk '{print $1}'

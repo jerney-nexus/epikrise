@@ -7,7 +7,7 @@ if ! windows_os_arch="$(
   powershell.exe -NoLogo -NoProfile -NonInteractive \
     -ExecutionPolicy Bypass \
     -File "$repo_root/scripts/detect-windows-os-architecture.ps1" \
-    2>/dev/null
+    2> /dev/null
 )"; then
   windows_os_arch=""
 fi
@@ -19,10 +19,10 @@ if [[ -z "$windows_os_arch" ]]; then
 fi
 
 case "$windows_os_arch" in
-  Arm64|ARM64|arm64)
+  Arm64 | ARM64 | arm64)
     printf 'aarch64\n'
     ;;
-  X64|x64|AMD64|amd64|x86_64)
+  X64 | x64 | AMD64 | amd64 | x86_64)
     printf 'x86_64\n'
     ;;
   *)
