@@ -3369,6 +3369,166 @@ describe("Linux Windows OCR cross-build toolchain", () => {
     }
   });
 
+  it.each([
+    ["\n", false],
+    ["\r\n", false],
+    ["\n", true],
+  ])(
+    "patches Tesseract's ARM processor selection idempotently with %s line endings, previous patch=%s",
+    async (lineEnding, previousPatch) => {
+      const directory = await mkdtemp(
+        path.join(tmpdir(), "epikrise-tesseract-processor-"),
+      );
+      const tesseractSource = path.join(directory, "tesseract");
+      const cmakeFile = path.join(tesseractSource, "CMakeLists.txt");
+      const patchScript = path.join(
+        repoRoot,
+        "scripts/patch-windows-ocr-processor.mjs",
+      );
+      const buildScript = await readFile(
+        path.join(repoRoot, "scripts/build-native-windows-ocr.sh"),
+        "utf8",
+      );
+      const originalCondition = previousPatch
+        ? 'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*")'
+        : 'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64.*|AARCH64.*")';
+      const patchedCondition =
+        'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*" AND (NOT MSVC OR CLANG))';
+      const originalArmCondition = 'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm.*")';
+      const patchedArmCondition =
+        'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm.*" AND (NOT MSVC OR CLANG))';
+      const simdFile = path.join(tesseractSource, "src/arch/simddetect.cpp");
+      const originalSimdGuard =
+        "#if defined(FAST_FLOAT) && defined(__ARM_ARCH_ISA_A64)";
+      const patchedSimdGuard =
+        "#if defined(FAST_FLOAT) && defined(HAVE_NEON) && defined(__ARM_ARCH_ISA_A64)";
+
+      try {
+        await mkdir(path.dirname(simdFile), { recursive: true });
+        const original = `if(FALSE)${lineEnding}${originalCondition}${lineEnding}${originalArmCondition}${lineEnding}endif()${lineEnding}`;
+        const patched = original
+          .replace(originalCondition, patchedCondition)
+          .replace(originalArmCondition, patchedArmCondition);
+        await writeFile(cmakeFile, original, "utf8");
+        await writeFile(simdFile, `${originalSimdGuard}\n${originalSimdGuard}\n`);
+        const patchInvocation = buildScript.indexOf(
+          'node "$repo_root/scripts/patch-windows-ocr-processor.mjs" "$tesseract_source"',
+        );
+        const tesseractConfiguration = buildScript.indexOf(
+          'build_and_install tesseract "$tesseract_source"',
+        );
+        expect(patchInvocation).toBeGreaterThanOrEqual(0);
+        expect(patchInvocation).toBeLessThan(tesseractConfiguration);
+
+        await execFile(process.execPath, [patchScript, tesseractSource]);
+        await expect(readFile(cmakeFile, "utf8")).resolves.toBe(patched);
+        await expect(readFile(simdFile, "utf8")).resolves.toBe(
+          `${patchedSimdGuard}\n${patchedSimdGuard}\n`,
+        );
+        await execFile(process.execPath, [patchScript, tesseractSource]);
+        await expect(readFile(cmakeFile, "utf8")).resolves.toBe(patched);
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it.each([
+    'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM|UNKNOWN")',
+    [
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64.*|AARCH64.*")',
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64.*|AARCH64.*")',
+    ].join("\n"),
+    [
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64.*|AARCH64.*")',
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*")',
+    ].join("\n"),
+    [
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*")',
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*")',
+    ].join("\n"),
+    [
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*" AND (NOT MSVC OR CLANG))',
+      'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64.*|AARCH64.*" AND (NOT MSVC OR CLANG))',
+    ].join("\n"),
+  ])("rejects unexpected Tesseract ARM processor declarations", async (declaration) => {
+    const directory = await mkdtemp(
+      path.join(tmpdir(), "epikrise-tesseract-processor-"),
+    );
+    const tesseractSource = path.join(directory, "tesseract");
+    const patchScript = path.join(repoRoot, "scripts/patch-windows-ocr-processor.mjs");
+
+    try {
+      await mkdir(tesseractSource, { recursive: true });
+      await writeFile(
+        path.join(tesseractSource, "CMakeLists.txt"),
+        `${declaration}\n`,
+        "utf8",
+      );
+      await expect(
+        execFile(process.execPath, [patchScript, tesseractSource]),
+      ).rejects.toMatchObject({
+        stderr: expect.stringContaining("Unexpected Tesseract ARM processor condition"),
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ["ARM64", "TRUE", "FALSE", false],
+    ["ARM64", "TRUE", "TRUE", true],
+    ["ARM64", "FALSE", "FALSE", true],
+    ["arm64", "TRUE", "FALSE", false],
+    ["aarch64", "FALSE", "FALSE", true],
+    ["AMD64", "FALSE", "FALSE", false],
+  ])(
+    "selects NEON for processor %s with MSVC=%s and CLANG=%s",
+    async (processor, msvc, clang, hasNeon) => {
+      const directory = await mkdtemp(path.join(tmpdir(), "epikrise-tesseract-neon-"));
+      const sourceDirectory = path.join(directory, "source");
+      const buildDirectory = path.join(directory, "build");
+      const processorPattern = "ARM64|arm64|aarch64.*|AARCH64.*";
+
+      try {
+        await mkdir(sourceDirectory, { recursive: true });
+        await writeFile(
+          path.join(sourceDirectory, "CMakeLists.txt"),
+          [
+            "cmake_minimum_required(VERSION 3.10)",
+            "project(TesseractProcessorFixture NONE)",
+            'set(CMAKE_SYSTEM_PROCESSOR "${TEST_PROCESSOR}")',
+            'set(MSVC "${TEST_MSVC}")',
+            'set(CLANG "${TEST_CLANG}")',
+            "set(HAVE_NEON FALSE)",
+            `if(CMAKE_SYSTEM_PROCESSOR MATCHES "${processorPattern}" AND (NOT MSVC OR CLANG))`,
+            "  set(HAVE_NEON TRUE)",
+            'elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm.*" AND (NOT MSVC OR CLANG))',
+            "  set(HAVE_NEON TRUE)",
+            "endif()",
+            'file(WRITE "${CMAKE_BINARY_DIR}/neon.txt" "${HAVE_NEON}")',
+            "",
+          ].join("\n"),
+          "utf8",
+        );
+        await execFile("cmake", [
+          "-S",
+          sourceDirectory,
+          "-B",
+          buildDirectory,
+          `-DTEST_PROCESSOR=${processor}`,
+          `-DTEST_MSVC=${msvc}`,
+          `-DTEST_CLANG=${clang}`,
+        ]);
+        await expect(
+          readFile(path.join(buildDirectory, "neon.txt"), "utf8"),
+        ).resolves.toBe(hasNeon ? "TRUE" : "FALSE");
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+  );
+
   it("does not enter the cross-builder from CI or without manual NSIS context", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "epikrise-windows-ocr-guard-"));
     const scriptsDir = path.join(directory, "scripts");
@@ -7884,6 +8044,199 @@ describe("frontend test harness", () => {
 
 if (process.platform !== "win32") {
   describe("Native OCR dependency downloads", () => {
+    it("disables the incompatible GCC ARM dot-product path idempotently", async () => {
+      const directory = await mkdtemp(path.join(tmpdir(), "epikrise-ocr-neon-"));
+      try {
+        const script = await readFile(
+          path.join(repoRoot, "scripts/build-native-ocr.sh"),
+          "utf8",
+        );
+        const patchFunction = script.match(
+          /^disable_gcc_neon_dotprod\(\) \{[\s\S]*?^\}/m,
+        );
+        if (!patchFunction) throw new Error("Missing GCC NEON compatibility patch");
+        const source = path.join(directory, "src/arch");
+        const sourceFile = path.join(source, "intsimdmatrixneon.cpp");
+        await mkdir(source, { recursive: true });
+        await writeFile(sourceFile, "#    if __GNUC__ >= 10\n");
+        const runner = path.join(directory, "patch.sh");
+        await writeFile(
+          runner,
+          [
+            "#!/usr/bin/env bash",
+            "set -euo pipefail",
+            patchFunction[0],
+            'disable_gcc_neon_dotprod "$1"',
+            "",
+          ].join("\n"),
+        );
+        await execFile("bash", [runner, directory]);
+        const patched = await readFile(sourceFile, "utf8");
+        expect(patched).toContain("#    if 0");
+        await execFile("bash", [runner, directory]);
+        expect(await readFile(sourceFile, "utf8")).toBe(patched);
+        await writeFile(sourceFile, "unexpected source\n");
+        await expect(execFile("bash", [runner, directory])).rejects.toMatchObject({
+          stderr: expect.stringContaining("Unexpected Tesseract GCC NEON condition"),
+        });
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
+
+    it("builds and installs zlib without building its shared library", async () => {
+      const directory = await mkdtemp(path.join(tmpdir(), "epikrise-ocr-zlib-build-"));
+      try {
+        const script = await readFile(
+          path.join(repoRoot, "scripts/build-native-ocr.sh"),
+          "utf8",
+        );
+        const buildFunction = script.match(/^build_and_install\(\) \{[\s\S]*?^\}/m);
+        if (!buildFunction) throw new Error("Missing OCR build function");
+        const source = path.join(directory, "zlib-1.3.1");
+        const buildDir = path.join(directory, "build");
+        const prefix = path.join(directory, "install");
+        await mkdir(source);
+        await writeFile(
+          path.join(source, "z.c"),
+          "int zlib_fixture(void) { return 0; }\n",
+        );
+        await writeFile(
+          path.join(source, "CMakeLists.txt"),
+          [
+            "cmake_minimum_required(VERSION 3.10)",
+            "project(ZlibFixture C)",
+            "add_library(zlib SHARED z.c)",
+            "add_library(zlibstatic STATIC z.c)",
+            "set_target_properties(zlib zlibstatic PROPERTIES OUTPUT_NAME z)",
+            "install(FILES z.c DESTINATION include)",
+            "",
+          ].join("\n"),
+        );
+        const runner = path.join(directory, "build.sh");
+        await writeFile(
+          runner,
+          [
+            "#!/usr/bin/env bash",
+            "set -euo pipefail",
+            'build_dir="$1"',
+            'prefix="$2"',
+            'cmake_args=("-DCMAKE_INSTALL_PREFIX=$prefix")',
+            buildFunction[0],
+            'build_and_install zlib "$3"',
+            "",
+          ].join("\n"),
+        );
+        await execFile("bash", [runner, buildDir, prefix, source]);
+        await expect(lstat(path.join(prefix, "lib", "libz.a"))).resolves.toBeDefined();
+        await expect(lstat(path.join(prefix, "include", "z.c"))).resolves.toBeDefined();
+        const buildFiles = await readdir(path.join(buildDir, "zlib", "zlib-1.3.1"));
+        expect(buildFiles.filter((file) => /^libz\.(so|dylib)/.test(file))).toEqual([]);
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
+
+    it.each([
+      "build-native-ocr.sh",
+      "build-native-windows-ocr.sh",
+      "build-windows-ocr.sh",
+    ])(
+      "configures source upgrades with an existing CMake cache in %s",
+      async (scriptName) => {
+        const directory = await mkdtemp(path.join(tmpdir(), "epikrise-ocr-cache-"));
+        try {
+          const script = await readFile(
+            path.join(repoRoot, "scripts", scriptName),
+            "utf8",
+          );
+          const buildFunction = script.match(/^build_and_install\(\) \{[\s\S]*?^\}/m);
+          if (!buildFunction) throw new Error("Missing OCR build function");
+          const buildDir = path.join(directory, "build cache");
+          const prefix = path.join(directory, "install");
+          const sources = ["1.85.0", "1.87.0"].map((version) =>
+            path.join(directory, "source cache", `leptonica-${version}`),
+          );
+          for (const [index, source] of sources.entries()) {
+            await mkdir(source, { recursive: true });
+            await writeFile(
+              path.join(source, "CMakeLists.txt"),
+              [
+                "cmake_minimum_required(VERSION 3.10)",
+                "project(OcrCacheFixture LANGUAGES NONE)",
+                `install(FILES "\${CMAKE_CURRENT_SOURCE_DIR}/version.txt" DESTINATION share RENAME version-${index}.txt)`,
+                "",
+              ].join("\n"),
+            );
+            await writeFile(path.join(source, "version.txt"), String(index));
+          }
+          const legacyBuildDir = path.join(buildDir, "leptonica");
+          await execFile("cmake", ["-S", sources[0], "-B", legacyBuildDir]);
+          const legacyCache = await readFile(
+            path.join(legacyBuildDir, "CMakeCache.txt"),
+            "utf8",
+          );
+          const runner = path.join(directory, "build.sh");
+          await writeFile(
+            runner,
+            [
+              "#!/usr/bin/env bash",
+              "set -euo pipefail",
+              'build_dir="$1"',
+              'prefix="$2"',
+              'cmake_args=("-DCMAKE_INSTALL_PREFIX=$prefix")',
+              'cross_args=("${cmake_args[@]}")',
+              buildFunction[0],
+              'build_and_install leptonica "$3"',
+              "",
+            ].join("\n"),
+          );
+          for (const index of [0, 1, 1, 0]) {
+            await execFile("bash", [runner, buildDir, prefix, sources[index]]);
+            expect(
+              await readFile(path.join(prefix, `share/version-${index}.txt`), "utf8"),
+            ).toBe(String(index));
+          }
+          expect(
+            await readFile(path.join(legacyBuildDir, "CMakeCache.txt"), "utf8"),
+          ).toBe(legacyCache);
+        } finally {
+          await rm(directory, { recursive: true, force: true });
+        }
+      },
+    );
+
+    it("uses the same verified Leptonica release in every OCR build path", async () => {
+      const scriptNames = [
+        "build-native-ocr.sh",
+        "build-native-windows-ocr.sh",
+        "build-windows-ocr.sh",
+      ];
+      const sources = await Promise.all(
+        scriptNames.map((name) =>
+          readFile(path.join(repoRoot, "scripts", name), "utf8"),
+        ),
+      );
+      const pins = sources.map((source) => ({
+        archive: source.match(/^lept_archive="([^"]+)"$/m)?.[1],
+        checksum: source.match(/^lept_sha256="([^"]+)"$/m)?.[1],
+        urlVersion: source.match(
+          /leptonica\/archive\/refs\/tags\/([^/]+)\.tar\.gz/,
+        )?.[1],
+        sourceVersion: source.match(
+          /extract_source "\$lept_archive_path" "leptonica-([^"]+)"/,
+        )?.[1],
+      }));
+
+      expect(pins[0]).toMatchObject({
+        archive: "leptonica-1.87.0.tar.gz",
+        checksum: "fa2b40c5caea96d1bb93a97486262aed8731b69ce25a84a6bf5d25323e33f631",
+        urlVersion: "1.87.0",
+        sourceVersion: "1.87.0",
+      });
+      expect(pins).toEqual([pins[0], pins[0], pins[0]]);
+    });
+
     it.each([true, false])(
       "uses the verified zlib mirror only when its checksum matches: %s",
       async (validMirror) => {
