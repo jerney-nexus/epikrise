@@ -1,6 +1,6 @@
 # GitHub Copilot Instructions
 
-Read and follow [AGENTS.md](../AGENTS.md) before working in this repository. It is the source of truth for shared project rules, architecture, code style, and commands.
+Read and follow the repository-root [AGENTS.md](../AGENTS.md) before working in this repository. Resolve this link relative to this file in `.github/`, not the working directory. In the dev container, the file is `/workspaces/epikrise/AGENTS.md`. It is the source of truth for shared project rules, architecture, code style, and commands.
 
 ## Session History
 
