@@ -6271,6 +6271,16 @@ describe("Windows release installer configuration", () => {
   });
 });
 
+describe("Tauri macOS support contract", () => {
+  it("declares macOS 11 for the upgraded dialog backend", async () => {
+    const tauriConfig = JSON.parse(
+      await readFile(path.join(repoRoot, "src-tauri/tauri.conf.json"), "utf8"),
+    );
+
+    expect(tauriConfig.bundle.macOS.minimumSystemVersion).toBe("11.0");
+  });
+});
+
 describe("Tauri localization contract", () => {
   it("keeps command failures structured and serializable for frontend localization", async () => {
     const rustSource = await readFile(

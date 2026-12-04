@@ -111,6 +111,7 @@ const windowsSystemLibraries = new Set([
   "imm32.dll",
   "kernel32.dll",
   "kernelbase.dll",
+  "msimg32.dll",
   "msvcp_win.dll",
   "msvcrt.dll",
   "ntdll.dll",

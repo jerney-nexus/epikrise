@@ -17,6 +17,30 @@ describe("runtime dependency regressions", () => {
     ).not.toThrow();
   });
 
+  it("accepts mixed-case msimg32.dll as a Windows system dependency", () => {
+    expect(() =>
+      assertSystemOnlyPEDependencies(
+        "Epikrise.exe",
+        "Image has the following dependencies:\n    MSIMG32.dll",
+      ),
+    ).not.toThrow();
+  });
+
+  it("rejects third-party DLLs alongside msimg32.dll", () => {
+    expect(() =>
+      assertSystemOnlyPEDependencies(
+        "Epikrise.exe",
+        [
+          "Image has the following dependencies:",
+          "    msimg32.dll",
+          "    unbundled-runtime.dll",
+        ].join("\n"),
+      ),
+    ).toThrow(
+      "Non-system runtime dependencies for Epikrise.exe: unbundled-runtime.dll.",
+    );
+  });
+
   it("rejects C++ runtime DLL names containing plus signs", () => {
     expect(() =>
       assertSystemOnlyPEDependencies(
