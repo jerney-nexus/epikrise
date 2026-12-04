@@ -10,10 +10,10 @@ if [[ "$target" != "$host_target" ]]; then
 fi
 
 case "$target" in
-  x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu)
+  x86_64-unknown-linux-gnu | aarch64-unknown-linux-gnu)
     platform="linux"
     ;;
-  x86_64-apple-darwin|aarch64-apple-darwin)
+  x86_64-apple-darwin | aarch64-apple-darwin)
     platform="macos"
     ;;
   *)
@@ -23,7 +23,7 @@ case "$target" in
 esac
 
 for tool in cmake ninja curl tar; do
-  if ! command -v "$tool" >/dev/null 2>&1; then
+  if ! command -v "$tool" > /dev/null 2>&1; then
     printf 'Required native OCR build tool is missing: %s\n' "$tool" >&2
     exit 1
   fi
@@ -41,7 +41,7 @@ binary_dir="${EPIKRISE_OCR_BINARY_DIR:-$repo_root/src-tauri/binaries}"
 mkdir -p "$download_dir" "$source_dir" "$build_dir" "$prefix"
 
 file_sha256() {
-  if command -v sha256sum >/dev/null 2>&1; then
+  if command -v sha256sum > /dev/null 2>&1; then
     sha256sum "$1" | awk '{print $1}'
   else
     shasum -a 256 "$1" | awk '{print $1}'

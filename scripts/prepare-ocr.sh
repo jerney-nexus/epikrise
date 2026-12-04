@@ -25,7 +25,7 @@ else
 fi
 
 file_sha256() {
-  if command -v sha256sum >/dev/null 2>&1; then
+  if command -v sha256sum > /dev/null 2>&1; then
     sha256sum "$1" | awk '{print $1}'
   else
     shasum -a 256 "$1" | awk '{print $1}'
@@ -87,13 +87,13 @@ fi
 windows_cross_host_arch=""
 if [[ "$target" == *-pc-windows-msvc && "$target" != "$host_target" ]]; then
   if [[ "${GITHUB_ACTIONS:-}" == "true" ||
-        "${CI:-}" =~ ^([Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]|1)$ ||
-        -n "${GITLAB_CI:-}${CIRCLECI:-}${JENKINS_URL:-}${BUILD_NUMBER:-}${TF_BUILD:-}${TEAMCITY_VERSION:-}${BUILDKITE:-}${DRONE:-}${CODEBUILD_BUILD_ID:-}" ]]; then
+    "${CI:-}" =~ ^([Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]|1)$ ||
+    -n "${GITLAB_CI:-}${CIRCLECI:-}${JENKINS_URL:-}${BUILD_NUMBER:-}${TF_BUILD:-}${TEAMCITY_VERSION:-}${BUILDKITE:-}${DRONE:-}${CODEBUILD_BUILD_ID:-}" ]]; then
     printf 'Windows OCR cross-compilation is for interactive human use and cannot run in CI.\n' >&2
     exit 1
   fi
   if [[ "${EPIKRISE_ALLOW_LINUX_WINDOWS_CROSS_BUILD:-}" != "true" ||
-        "${EPIKRISE_WINDOWS_CROSS_BUILD_PACKAGE:-}" != "nsis" ]]; then
+    "${EPIKRISE_WINDOWS_CROSS_BUILD_PACKAGE:-}" != "nsis" ]]; then
     printf 'Windows OCR cross-compilation is available only through an explicitly opted-in manual NSIS build.\n' >&2
     exit 1
   fi
@@ -102,7 +102,7 @@ if [[ "$target" == *-pc-windows-msvc && "$target" != "$host_target" ]]; then
     exit 1
   fi
   case "$host_target" in
-    x86_64-*-linux-*|aarch64-*-linux-*) ;;
+    x86_64-*-linux-* | aarch64-*-linux-*) ;;
     *)
       printf 'Windows OCR cross-compilation requires a native Linux x64 or ARM64 Rust host; found %s.\n' \
         "$host_target" >&2
@@ -119,7 +119,7 @@ fi
 
 tessdata_dir="${EPIKRISE_TESSDATA_DIR:-}"
 if [[ "$tessdata_dir" =~ ^[A-Za-z]:[\\/].* ]]; then
-  if ! command -v cygpath >/dev/null 2>&1; then
+  if ! command -v cygpath > /dev/null 2>&1; then
     printf 'cygpath is required to resolve a Windows EPIKRISE_TESSDATA_DIR path.\n' >&2
     exit 1
   fi
@@ -146,11 +146,11 @@ if [[ -z "$tessdata_dir" ]]; then
       tessdata_dir="$child_tessdata_dir"
     fi
   fi
-  if ! has_all_ocr_languages "$tessdata_dir" && command -v dpkg-query >/dev/null 2>&1; then
+  if ! has_all_ocr_languages "$tessdata_dir" && command -v dpkg-query > /dev/null 2>&1; then
     tessdata_packages="${EPIKRISE_TESSDATA_PACKAGES:-tesseract-ocr-deu tesseract-ocr-eng tesseract-ocr-fra tesseract-ocr-ita tesseract-ocr-spa}"
     read -r -a tessdata_package_names <<< "$tessdata_packages"
     for tessdata_package in "${tessdata_package_names[@]}"; do
-      package_tessdata_dir="$(dpkg-query --listfiles "$tessdata_package" 2>/dev/null | sed -n 's#\(.*\)/\(deu\|eng\|fra\|ita\|spa\)\.traineddata$#\1#p' | head -n 1 || true)"
+      package_tessdata_dir="$(dpkg-query --listfiles "$tessdata_package" 2> /dev/null | sed -n 's#\(.*\)/\(deu\|eng\|fra\|ita\|spa\)\.traineddata$#\1#p' | head -n 1 || true)"
       if [[ -n "$package_tessdata_dir" ]] && has_all_ocr_languages "$package_tessdata_dir"; then
         tessdata_dir="$package_tessdata_dir"
         break

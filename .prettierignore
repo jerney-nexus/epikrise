@@ -10,3 +10,6 @@ src/bindings.ts
 
 # Keep the verbatim Partner Center base metadata export unchanged.
 store-assets/base-metadata.json
+
+# The shell plugin infers this extensionless config file as a shell script.
+.prettierignore

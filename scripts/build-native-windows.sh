@@ -34,7 +34,7 @@ case "$build_mode" in
       exit 1
     fi
     case "$webview_mode" in
-      embedBootstrapper|offlineInstaller) ;;
+      embedBootstrapper | offlineInstaller) ;;
       *)
         printf 'EPIKRISE_WINDOWS_WEBVIEW_MODE must be embedBootstrapper or offlineInstaller for signed releases.\n' >&2
         exit 2

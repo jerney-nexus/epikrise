@@ -23,7 +23,7 @@ while [[ $# -gt 0 ]]; do
   fi
 
   case "$1" in
-    --target|-t)
+    --target | -t)
       shift
       if [[ $# -eq 0 || -z "$1" ]]; then
         printf 'Missing value for --target.\n' >&2
@@ -40,7 +40,7 @@ while [[ $# -gt 0 ]]; do
     -t?*)
       build_target="${1#-t}"
       ;;
-    --debug|-d)
+    --debug | -d)
       build_profile="debug"
       ;;
     --profile)
@@ -83,7 +83,7 @@ while [[ $# -gt 0 ]]; do
               r)
                 build_profile="release"
                 ;;
-              v|q)
+              v | q)
                 ;;
               *)
                 break
@@ -96,7 +96,7 @@ while [[ $# -gt 0 ]]; do
                 ;;
               v)
                 ;;
-              c|f|r|t)
+              c | f | r | t)
                 break
                 ;;
               *)
@@ -112,7 +112,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$build_profile" in
-  dev|test)
+  dev | test)
     build_profile="debug"
     ;;
   bench)

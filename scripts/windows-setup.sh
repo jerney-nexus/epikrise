@@ -9,8 +9,8 @@ cache_root="${XDG_CACHE_HOME:-$HOME/.cache}/epikrise/windows"
 license_marker="$cache_root/sdk-license-accepted-$visual_studio_version-$sdk_version-$crt_version"
 
 if [[ "${GITHUB_ACTIONS:-}" == "true" ||
-      "${CI:-}" =~ ^([Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]|1)$ ||
-      -n "${GITLAB_CI:-}${CIRCLECI:-}${JENKINS_URL:-}${BUILD_NUMBER:-}${TF_BUILD:-}${TEAMCITY_VERSION:-}${BUILDKITE:-}${DRONE:-}${CODEBUILD_BUILD_ID:-}" ]]; then
+  "${CI:-}" =~ ^([Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]|1)$ ||
+  -n "${GITLAB_CI:-}${CIRCLECI:-}${JENKINS_URL:-}${BUILD_NUMBER:-}${TF_BUILD:-}${TEAMCITY_VERSION:-}${BUILDKITE:-}${DRONE:-}${CODEBUILD_BUILD_ID:-}" ]]; then
   printf 'Windows cross-build setup is for interactive human use and cannot run in CI.\n' >&2
   exit 1
 fi
@@ -26,7 +26,7 @@ if [[ "$(uname -s)" != "Linux" ]]; then
 fi
 
 for tool in cargo rustup rustc node clang llvm-rc llvm-ar lld-link cmake ninja makensis; do
-  if ! command -v "$tool" >/dev/null 2>&1; then
+  if ! command -v "$tool" > /dev/null 2>&1; then
     printf 'Required Windows cross-build tool is missing: %s\n' "$tool" >&2
     exit 1
   fi
@@ -34,7 +34,7 @@ done
 
 host_triple="$(rustc -vV | sed -n 's/^host: //p')"
 case "$host_triple" in
-  x86_64-*-linux-*|aarch64-*-linux-*) ;;
+  x86_64-*-linux-* | aarch64-*-linux-*) ;;
   *)
     printf 'Windows cross-build setup requires a native Linux x64 or ARM64 Rust host; found %s.\n' \
       "${host_triple:-unknown}" >&2
@@ -60,7 +60,7 @@ if [[ "$license_response" != "ACCEPT" ]]; then
   exit 1
 fi
 
-if ! cargo xwin --version >/dev/null 2>&1; then
+if ! cargo xwin --version > /dev/null 2>&1; then
   cargo install cargo-xwin --version 0.23.1 --locked
 fi
 
