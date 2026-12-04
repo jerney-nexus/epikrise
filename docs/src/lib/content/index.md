@@ -12,7 +12,7 @@ Installers and release notes are published on [GitHub Releases](https://github.c
 
 - **macOS:** macOS 11 (Big Sur) or newer on Apple Silicon or Intel. Intel runtime support is not yet verified.
 - **Linux:** An amd64 (x86-64) or arm64 desktop distribution with GTK and WebKitGTK support. Debian/Ubuntu and Fedora/RHEL-compatible packages are available for amd64 and arm64.
-- **Windows:** Windows 10 or newer on x64 or ARM64. The `-offline.exe` NSIS installer includes the full WebView2 runtime.
+- **Windows:** Windows 10 or newer on x64 or ARM64. The `-offline.exe` NSIS installer includes the full WebView2 runtime. The `-bootstrapper.exe` installer requires an internet connection to install WebView2 if it is not already present.
 
 See the [installer guide](https://github.com/jerney-nexus/epikrise/wiki/Installers) for package types and platform-specific build details.
 
